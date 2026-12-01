@@ -1984,4 +1984,38 @@
     <string name="focus_invitation_replace_draft_body">The reminder opens an empty setup. Your current draft will be cleared.</string>
     <string name="focus_invitation_replace_setup">Replace setup</string>
     <string name="focus_invitation_keep_draft">Keep draft</string>
+
+    <string name="app_tour_title">App tour</string>
+    <string name="app_tour_progress">Step %1$d of %2$d</string>
+    <string name="app_tour_heading_plan">Make today yours.</string>
+    <string name="app_tour_heading_capture">Record something about your day.</string>
+    <string name="app_tour_heading_review">Find what you’ve saved.</string>
+    <string name="app_tour_plan_body_all">Open Today to see your tasks and habits and start a Focus session.</string>
+    <string name="app_tour_plan_body_no_focus">Open Today to see your tasks and habits.</string>
+    <string name="app_tour_plan_body_no_tasks">Open Today to see your habits and start a Focus session.</string>
+    <string name="app_tour_plan_body_habits">Open Today to see your habits.</string>
+    <string name="app_tour_more_path">Open More for %1$s.</string>
+    <string name="app_tour_list_two">%1$s and %2$s</string>
+    <string name="app_tour_list_three">%1$s, %2$s and %3$s</string>
+    <string name="app_tour_feature_tasks">Tasks</string>
+    <string name="app_tour_feature_habits">Habits</string>
+    <string name="app_tour_feature_focus">Focus</string>
+    <string name="app_tour_replay_location">You can find this tour later in More → Settings.</string>
+    <string name="app_tour_capture_body">In Today, tap %1$s and choose how you feel. Tap %2$s to write down a moment you want to keep.</string>
+    <string name="app_tour_capture_path">On %1$s or %2$s, tap %3$s to add an entry.</string>
+    <string name="app_tour_timeline_description">Browse saved entries by day.</string>
+    <string name="app_tour_calendar_description">See scheduled tasks and saved memories.</string>
+    <string name="app_tour_review_weekly_description">Use Review to look back on your week as you add entries.</string>
+    <string name="app_tour_review_memory_description">Use Review to revisit your saved memories.</string>
+    <string name="app_tour_continue">Continue</string>
+    <string name="app_tour_back">Back</string>
+    <string name="app_tour_skip">Skip tour</string>
+    <string name="app_tour_close">Close tour</string>
+    <string name="app_tour_done">Done</string>
+    <string name="app_tour_go_today">Go to Today</string>
+    <string name="app_tour_try_mood">Try a mood check-in</string>
+
+    <string name="app_tour_capture_mood_only">In Today, tap %1$s and choose how you feel.</string>
+    <string name="app_tour_capture_memory_only">Tap %1$s in Today to write down a moment you want to keep.</string>
+    <string name="app_tour_progress_announcement">%1$s. %2$s</string>
 </resources>

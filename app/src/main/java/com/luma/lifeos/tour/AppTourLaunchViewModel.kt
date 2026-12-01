@@ -87,6 +87,22 @@ internal class AppTourLaunchViewModel(application: Application) : AndroidViewMod
         return step.takeIf { mutableAutomaticEntry.value?.requestId == requestId }
     }
 
+    suspend fun advanceAutomaticTour(backwards: Boolean): AppTourStepId? {
+        val transition = if (backwards) {
+            stateRepository.backAutomaticTour()
+        } else {
+            stateRepository.continueAutomaticTour()
+        }
+        val applied = transition as? AppTourTransitionResult.Applied ?: return null
+        return (applied.state.progress as? AppTourProgress.InProgress)?.stepId
+    }
+
+    suspend fun skipAutomaticTour(): Boolean =
+        stateRepository.skipAutomaticTour() is AppTourTransitionResult.Applied
+
+    suspend fun completeAutomaticTour(): Boolean =
+        stateRepository.completeAutomaticTour() is AppTourTransitionResult.Applied
+
     fun consumeAutomaticEntry(requestId: Long) {
         if (mutableAutomaticEntry.value?.requestId == requestId) {
             mutableAutomaticEntry.value = null

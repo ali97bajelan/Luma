@@ -89,8 +89,10 @@ import com.luma.lifeos.ui.habits.HabitDetailRoute
 import com.luma.lifeos.ui.navigation.AppRoutes
 import com.luma.lifeos.ui.navigation.PrimaryDestination
 import com.luma.lifeos.tour.AppTourAutomaticEntry
+import com.luma.lifeos.tour.AppTourCapabilities
 import com.luma.lifeos.tour.AppTourDestinationContent
 import com.luma.lifeos.tour.AppTourEntryOrigin
+import com.luma.lifeos.tour.AppTourRouteActions
 import com.luma.lifeos.tour.AppTourStepId
 import com.luma.lifeos.ui.navigation.PrimaryNavigationBar
 import com.luma.lifeos.ui.navigation.CatalogEditorResult
@@ -282,6 +284,9 @@ fun LifeOsApp(
     automaticTourEntry: AppTourAutomaticEntry? = null,
     onAutomaticTourEntryConsumed: (Long) -> Unit = {},
     onPrepareAutomaticTourEntry: suspend (Long, AppTourStepId) -> AppTourStepId? = { _, _ -> null },
+    onAdvanceAutomaticTour: suspend (Boolean) -> AppTourStepId? = { null },
+    onSkipAutomaticTour: suspend () -> Boolean = { false },
+    onCompleteAutomaticTour: suspend () -> Boolean = { false },
     appTourDestinationContent: AppTourDestinationContent? = null,
 ) {
     if (usage != null) UsageForegroundRefresh(usage)
@@ -1063,20 +1068,111 @@ fun LifeOsApp(
                     val stepId = entry.arguments?.getString("step")
                         ?.let(AppTourStepId::fromStorageId)
                     if (origin != null && stepId != null) {
-                        renderTour(origin, stepId) {
+                        val tourScope = rememberCoroutineScope()
+                        var tourBusy by remember(entry, stepId) { mutableStateOf(false) }
+                        val capabilities = remember(todos, focusRuntime, calendar, reviews) {
+                            AppTourCapabilities(
+                                tasks = todos != null,
+                                habits = true,
+                                focus = focusRuntime != null,
+                                calendar = calendar != null && todos != null,
+                                moodCapture = true,
+                                memoryCapture = true,
+                                quickCapture = true,
+                                weeklyReview = reviews != null,
+                            )
+                        }
+
+                        fun navigateToToday() {
+                            if (!navController.popBackStack(AppRoutes.TODAY, inclusive = false)) {
+                                navController.navigate(AppRoutes.TODAY) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        inclusive = false
+                                    }
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
+
+                        fun navigateToStep(nextStep: AppTourStepId, backwards: Boolean) {
+                            if (tourBusy) return
+                            tourBusy = true
                             if (origin == AppTourEntryOrigin.AUTOMATIC) {
-                                if (!navController.popBackStack(AppRoutes.TODAY, inclusive = false)) {
-                                    navController.navigate(AppRoutes.TODAY) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            inclusive = false
+                                tourScope.launch {
+                                    val savedStep = onAdvanceAutomaticTour(backwards)
+                                    if (savedStep == nextStep) {
+                                        navController.navigate(AppRoutes.appTour(origin, nextStep)) {
+                                            launchSingleTop = true
                                         }
-                                        launchSingleTop = true
+                                    } else {
+                                        tourBusy = false
                                     }
                                 }
                             } else {
-                                navController.popBackStack()
+                                navController.navigate(AppRoutes.appTour(origin, nextStep)) {
+                                    launchSingleTop = true
+                                }
                             }
                         }
+
+                        fun closeTour() {
+                            if (origin == AppTourEntryOrigin.SETTINGS) {
+                                if (!navController.popBackStack()) {
+                                    navController.navigate(AppRoutes.SETTINGS) { launchSingleTop = true }
+                                }
+                                return
+                            }
+                            if (tourBusy) return
+                            tourBusy = true
+                            tourScope.launch {
+                                if (onSkipAutomaticTour()) {
+                                    navigateToToday()
+                                } else {
+                                    tourBusy = false
+                                }
+                            }
+                        }
+
+                        fun finishAutomaticTour(openMood: Boolean) {
+                            if (origin != AppTourEntryOrigin.AUTOMATIC) {
+                                closeTour()
+                                return
+                            }
+                            if (tourBusy) return
+                            tourBusy = true
+                            tourScope.launch {
+                                if (onCompleteAutomaticTour()) {
+                                    navigateToToday()
+                                    if (openMood) openCapture("mood", null)
+                                } else {
+                                    tourBusy = false
+                                }
+                            }
+                        }
+
+                        val closeAction = ::closeTour
+                        val tryMoodAction: () -> Unit = { finishAutomaticTour(openMood = true) }
+                        renderTour(
+                            origin,
+                            stepId,
+                            capabilities,
+                            AppTourRouteActions(
+                                busy = tourBusy,
+                                onContinue = {
+                                    stepId.next()?.let { navigateToStep(it, backwards = false) }
+                                },
+                                onBack = {
+                                    val previous = stepId.previous()
+                                    if (previous == null) closeTour()
+                                    else navigateToStep(previous, backwards = true)
+                                },
+                                onSkip = ::closeTour,
+                                onClose = closeAction,
+                                onDone = ::closeTour,
+                                onGoToday = { finishAutomaticTour(openMood = false) },
+                                onTryMood = tryMoodAction,
+                            ),
+                        )
                     } else {
                         LaunchedEffect(entry) {
                             if (!navController.popBackStack()) {

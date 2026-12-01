@@ -2008,4 +2008,38 @@
     <string name="focus_invitation_replace_draft_body">Le rappel ouvre une configuration vide. Votre brouillon actuel sera effacé.</string>
     <string name="focus_invitation_replace_setup">Remplacer la configuration</string>
     <string name="focus_invitation_keep_draft">Garder le brouillon</string>
+
+    <string name="app_tour_title">Visite de l’application</string>
+    <string name="app_tour_progress">Étape %1$d sur %2$d</string>
+    <string name="app_tour_heading_plan">Faites de cette journée la vôtre.</string>
+    <string name="app_tour_heading_capture">Notez quelque chose sur votre journée.</string>
+    <string name="app_tour_heading_review">Retrouvez ce que vous avez enregistré.</string>
+    <string name="app_tour_plan_body_all">Ouvrez Aujourd’hui pour voir vos tâches et habitudes et démarrer une session Focus.</string>
+    <string name="app_tour_plan_body_no_focus">Ouvrez Aujourd’hui pour voir vos tâches et habitudes.</string>
+    <string name="app_tour_plan_body_no_tasks">Ouvrez Aujourd’hui pour voir vos habitudes et démarrer une session Focus.</string>
+    <string name="app_tour_plan_body_habits">Ouvrez Aujourd’hui pour voir vos habitudes.</string>
+    <string name="app_tour_more_path">Ouvrez Plus pour accéder à %1$s.</string>
+    <string name="app_tour_list_two">%1$s et %2$s</string>
+    <string name="app_tour_list_three">%1$s, %2$s et %3$s</string>
+    <string name="app_tour_feature_tasks">Tâches</string>
+    <string name="app_tour_feature_habits">Habitudes</string>
+    <string name="app_tour_feature_focus">Focus</string>
+    <string name="app_tour_replay_location">Vous retrouverez cette visite plus tard dans Plus → Paramètres.</string>
+    <string name="app_tour_capture_body">Dans Aujourd’hui, touchez « %1$s » et choisissez ce que vous ressentez. Touchez « %2$s » pour noter un moment à garder.</string>
+    <string name="app_tour_capture_path">Dans %1$s ou %2$s, touchez « %3$s » pour ajouter une entrée.</string>
+    <string name="app_tour_timeline_description">Parcourez vos entrées enregistrées par jour.</string>
+    <string name="app_tour_calendar_description">Consultez les tâches planifiées et les souvenirs enregistrés.</string>
+    <string name="app_tour_review_weekly_description">Utilisez Bilan pour revoir votre semaine à mesure que vous ajoutez des entrées.</string>
+    <string name="app_tour_review_memory_description">Utilisez Bilan pour retrouver vos souvenirs enregistrés.</string>
+    <string name="app_tour_continue">Continuer</string>
+    <string name="app_tour_back">Retour</string>
+    <string name="app_tour_skip">Passer la visite</string>
+    <string name="app_tour_close">Fermer la visite</string>
+    <string name="app_tour_done">Terminé</string>
+    <string name="app_tour_go_today">Aller à Aujourd’hui</string>
+    <string name="app_tour_try_mood">Faire un point sur l’humeur</string>
+
+    <string name="app_tour_capture_mood_only">Dans Aujourd’hui, touchez « %1$s » et choisissez ce que vous ressentez.</string>
+    <string name="app_tour_capture_memory_only">Dans Aujourd’hui, touchez « %1$s » pour noter un moment à garder.</string>
+    <string name="app_tour_progress_announcement">%1$s. %2$s</string>
 </resources>
