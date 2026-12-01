@@ -244,6 +244,29 @@ class SettingsHubFlowTest {
         compose.runOnIdle { assertEquals(1, completedTours.get()) }
     }
 
+    @Test fun automaticTourFallsBackToTodayWhenMoodCaptureIsUnavailable() {
+        val completedTours = AtomicInteger()
+        show(
+            StateRestorationTester(compose),
+            available = false,
+            automaticTourEntry = AppTourAutomaticEntry(44L, AppTourStepId.REVIEW),
+            onPrepareAutomaticTourEntry = { requestId, stepId ->
+                assertEquals(44L, requestId)
+                stepId
+            },
+            onCompleteAutomaticTour = { completedTours.incrementAndGet(); true },
+            moodCaptureAvailable = false,
+        )
+
+        awaitTag("app_tour_step_review")
+        compose.onNodeWithTag("app_tour_try_mood").assertDoesNotExist()
+        compose.onNodeWithTag("app_tour_go_today").performScrollTo().assertIsDisplayed().performClick()
+        awaitTag("screen_today")
+        compose.onNodeWithTag("screen_app_tour").assertDoesNotExist()
+        compose.onNodeWithTag("screen_mood").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, completedTours.get()) }
+    }
+
     @Test fun explicitWidgetLaunchTakesPriorityOverAutomaticTourOffer() {
         val widgetRequest = WidgetLaunchRequest(UUID.randomUUID(), WidgetDestination.Today)
         val consumedWidget = AtomicReference<UUID?>()
@@ -282,6 +305,7 @@ class SettingsHubFlowTest {
         onAdvanceAutomaticTour: suspend (Boolean) -> AppTourStepId? = { null },
         onSkipAutomaticTour: suspend () -> Boolean = { false },
         onCompleteAutomaticTour: suspend () -> Boolean = { false },
+        moodCaptureAvailable: Boolean = true,
     ) {
         val backup = object : BackupService {
             override suspend fun export(output: OutputStream) { backupActions++ }
@@ -316,7 +340,12 @@ class SettingsHubFlowTest {
                 onAdvanceAutomaticTour = onAdvanceAutomaticTour, onSkipAutomaticTour = onSkipAutomaticTour,
                 onCompleteAutomaticTour = onCompleteAutomaticTour,
                 appTourDestinationContent = { origin, stepId, capabilities, actions ->
-                    AppTourRoute(origin, stepId, capabilities, actions)
+                    AppTourRoute(
+                        origin,
+                        stepId,
+                        capabilities.copy(moodCapture = moodCaptureAvailable),
+                        actions,
+                    )
                 },
             )
         } }

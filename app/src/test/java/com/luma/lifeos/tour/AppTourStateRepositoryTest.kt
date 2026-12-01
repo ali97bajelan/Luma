@@ -54,7 +54,25 @@ class AppTourStateRepositoryTest {
         assertEquals("v1:automatic:completed", storage.value)
         assertEquals(
             AppTourLaunchDecision.NormalNavigation,
+            repository.resolveLauncherEligibility(PackageInstallHistory(100L, 200L)),
+        )
+    }
+
+    @Test
+    fun skippedDecisionSuppressesAutomaticEntryAfterPackageUpdate() = runBlocking {
+        val storage = MemoryTourStorage()
+        val repository = AppTourStateRepository(storage)
+
+        assertEquals(
+            AppTourLaunchDecision.Automatic(AppTourStepId.PLAN),
             repository.resolveLauncherEligibility(PackageInstallHistory(100L, 100L)),
+        )
+        assertEquals(applied(AppTourProgress.InProgress(AppTourStepId.PLAN)), repository.startAutomaticTour())
+        assertEquals(applied(AppTourProgress.Skipped), repository.skipAutomaticTour())
+        assertEquals("v1:automatic:skipped", storage.value)
+        assertEquals(
+            AppTourLaunchDecision.NormalNavigation,
+            repository.resolveLauncherEligibility(PackageInstallHistory(100L, 200L)),
         )
     }
 
