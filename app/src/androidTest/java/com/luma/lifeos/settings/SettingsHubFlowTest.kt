@@ -16,12 +16,19 @@ import com.luma.lifeos.ui.LifeOsApp
 import com.luma.lifeos.ui.privacy.AppDataReset
 import com.luma.lifeos.ui.settings.SettingsRoute
 import com.luma.lifeos.ui.theme.LifeOsTheme
+import com.luma.lifeos.ui.tour.AppTourRoute
+import com.luma.lifeos.tour.AppTourAutomaticEntry
+import com.luma.lifeos.tour.AppTourStepId
+import com.luma.lifeos.widget.WidgetDestination
+import com.luma.lifeos.widget.WidgetLaunchRequest
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.flow.flowOf
 import org.junit.*
 import org.junit.Assert.*
@@ -145,7 +152,110 @@ class SettingsHubFlowTest {
         awaitTag("screen_more")
     }
 
-    private fun show(restoration: StateRestorationTester, available: Boolean, withHealth: Boolean = false) {
+    @Test fun settingsReplayTraversesLessonsAndReturnsToSettingsWithoutAutomaticWrites() {
+        val automaticCallbacks = AtomicInteger()
+        show(
+            StateRestorationTester(compose),
+            available = false,
+            onAdvanceAutomaticTour = { automaticCallbacks.incrementAndGet(); AppTourStepId.CAPTURE },
+            onSkipAutomaticTour = { automaticCallbacks.incrementAndGet(); true },
+            onCompleteAutomaticTour = { automaticCallbacks.incrementAndGet(); true },
+        )
+
+        openSettings()
+        compose.onNodeWithTag("settings_app_tour").performScrollTo().performClick()
+        awaitTag("app_tour_step_plan")
+        compose.onNodeWithTag("app_tour_continue").performClick()
+        awaitTag("app_tour_step_capture")
+        compose.onNodeWithTag("app_tour_continue").performClick()
+        awaitTag("app_tour_step_review")
+        compose.onNodeWithTag("app_tour_back").performClick()
+        awaitTag("app_tour_step_capture")
+        compose.onNodeWithTag("app_tour_continue").performClick()
+        awaitTag("app_tour_step_review")
+        compose.onNodeWithTag("app_tour_done").performClick()
+        awaitTag("screen_settings")
+
+        compose.runOnIdle { assertEquals(0, automaticCallbacks.get()) }
+    }
+
+    @Test fun automaticTourMoodHandoffOpensOneEditorAndCancelReturnsToToday() {
+        val consumedOffer = AtomicReference<Long?>()
+        val preparedOffers = AtomicInteger()
+        val completedTours = AtomicInteger()
+        show(
+            StateRestorationTester(compose),
+            available = false,
+            automaticTourEntry = AppTourAutomaticEntry(41L, AppTourStepId.PLAN),
+            onAutomaticTourEntryConsumed = consumedOffer::set,
+            onPrepareAutomaticTourEntry = { requestId, stepId ->
+                assertEquals(41L, requestId)
+                preparedOffers.incrementAndGet()
+                stepId
+            },
+            onAdvanceAutomaticTour = { backwards ->
+                if (backwards) AppTourStepId.PLAN else AppTourStepId.CAPTURE
+            },
+            onCompleteAutomaticTour = { completedTours.incrementAndGet(); true },
+        )
+
+        awaitTag("app_tour_step_plan")
+        compose.onNodeWithTag("app_tour_continue").performClick()
+        awaitTag("app_tour_step_capture")
+        compose.onNodeWithTag("app_tour_continue").performClick()
+        awaitTag("app_tour_step_review")
+        compose.onNodeWithTag("app_tour_try_mood").performClick()
+        awaitTag("screen_mood")
+        compose.onNodeWithTag("mood_cancel").performClick()
+        awaitTag("screen_today")
+        compose.onNodeWithTag("screen_app_tour").assertDoesNotExist()
+
+        compose.runOnIdle {
+            assertEquals(41L, consumedOffer.get())
+            assertEquals(1, preparedOffers.get())
+            assertEquals(1, completedTours.get())
+        }
+    }
+
+    @Test fun explicitWidgetLaunchTakesPriorityOverAutomaticTourOffer() {
+        val widgetRequest = WidgetLaunchRequest(UUID.randomUUID(), WidgetDestination.Today)
+        val consumedWidget = AtomicReference<UUID?>()
+        val consumedTour = AtomicInteger()
+        val preparedOffers = AtomicInteger()
+        show(
+            StateRestorationTester(compose),
+            available = false,
+            widgetLaunch = widgetRequest,
+            onWidgetLaunchConsumed = consumedWidget::set,
+            automaticTourEntry = AppTourAutomaticEntry(42L, AppTourStepId.PLAN),
+            onAutomaticTourEntryConsumed = { consumedTour.incrementAndGet() },
+            onPrepareAutomaticTourEntry = { _, stepId ->
+                preparedOffers.incrementAndGet()
+                stepId
+            },
+        )
+
+        awaitTag("screen_today")
+        compose.waitUntil(5000) {
+            consumedWidget.get() == widgetRequest.id && consumedTour.get() == 1
+        }
+        compose.onNodeWithTag("screen_app_tour").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, preparedOffers.get()) }
+    }
+
+    private fun show(
+        restoration: StateRestorationTester,
+        available: Boolean,
+        withHealth: Boolean = false,
+        widgetLaunch: WidgetLaunchRequest? = null,
+        onWidgetLaunchConsumed: (UUID) -> Unit = {},
+        automaticTourEntry: AppTourAutomaticEntry? = null,
+        onAutomaticTourEntryConsumed: (Long) -> Unit = {},
+        onPrepareAutomaticTourEntry: suspend (Long, AppTourStepId) -> AppTourStepId? = { _, _ -> null },
+        onAdvanceAutomaticTour: suspend (Boolean) -> AppTourStepId? = { null },
+        onSkipAutomaticTour: suspend () -> Boolean = { false },
+        onCompleteAutomaticTour: suspend () -> Boolean = { false },
+    ) {
         val backup = object : BackupService {
             override suspend fun export(output: OutputStream) { backupActions++ }
             override suspend fun prepare(input: InputStream): PreparedBackup { backupActions++; error("No picker in this test") }
@@ -167,11 +277,21 @@ class SettingsHubFlowTest {
         }
         val photos = RoomPhotoRepository(db, ManagedPhotoFiles(photoDirectory)) { error("No photo capture in this test") }
         restoration.setContent { LifeOsTheme {
-            LifeOsApp(RoomLifeEventRepository(db), RoomMoodRepository(db), RoomJournalRepository(db),
+            LifeOsApp(
+                RoomLifeEventRepository(db), RoomMoodRepository(db), RoomJournalRepository(db),
                 RoomMemoryRepository(db), RoomPersonRepository(db), RoomPlaceRepository(db), photos,
                 RoomTimelineRepository(db), usage = usage.takeIf { available }, backup = backup.takeIf { available },
                 reset = if (available) AppDataReset { resets++; true } else null, health = health.takeIf { withHealth },
-                habits = RoomHabitRepository(db))
+                habits = RoomHabitRepository(db), widgetLaunch = widgetLaunch,
+                onWidgetLaunchConsumed = onWidgetLaunchConsumed, automaticTourEntry = automaticTourEntry,
+                onAutomaticTourEntryConsumed = onAutomaticTourEntryConsumed,
+                onPrepareAutomaticTourEntry = onPrepareAutomaticTourEntry,
+                onAdvanceAutomaticTour = onAdvanceAutomaticTour, onSkipAutomaticTour = onSkipAutomaticTour,
+                onCompleteAutomaticTour = onCompleteAutomaticTour,
+                appTourDestinationContent = { origin, stepId, capabilities, actions ->
+                    AppTourRoute(origin, stepId, capabilities, actions)
+                },
+            )
         } }
     }
     private fun assertNoSavedUsageBrowser() {

@@ -1,6 +1,6 @@
 # Luma app tour task board
 
-Prepared 2026-12-01 · Implementation in progress · QA unverified  
+Prepared 2026-12-01 · Implementation complete · Emulator QA unverified  
 [Product specification](superpowers/specs/2026-12-01-app-tour-design.md) · [Implementation plan](superpowers/plans/2026-12-01-app-tour.md)
 
 ## Work items
@@ -11,7 +11,7 @@ Prepared 2026-12-01 · Implementation in progress · QA unverified
 | TOUR-I02 | P0 | Done | Android | `MainActivity` offers automatic entry only for an ordinary launcher intent with no decoded handoff; eligibility resolution is off-thread and bounded to 250 ms, with late offers cancelled by direct launches or user input. `LifeOsApp` waits for Today and clears App Lock, Focus and queued-intent gates; it persists the initial step before navigating to an `app_tour` route that saves origin and step. Incoming explicit launches pop that route before existing handlers. The route uses the lesson renderer delivered by TOUR-I03. | TOUR-I01 |
 | TOUR-I03 | P0 | Done | Product design, Android, localization | Added the three Luma-styled lessons, localized EN/FR/FA copy, step progress and accessible headings, stable test tags, scrollable touch-target-compliant actions, and capability-aware lesson copy. Source review confirms matching locale keys and conditional Calendar, Tasks, Focus and Review-fallback instructions. | Specification |
 | TOUR-I04 | P0 | Done | Android | Added an always-available `settings_app_tour` row that opens step 1 with the Settings origin. Replay navigation stays route-local; Close tour, Back from step 1 and Done pop to the existing Settings entry without invoking automatic progress transitions. Automatic finish, Today and Mood actions remain connected to the existing guarded shell flows. | TOUR-I02, TOUR-I03 |
-| TOUR-I05 | P0 | Backlog | Android | Add the focused JVM and Compose regression cases. Run targeted host tests, affected lint, and app/test APK assembly. Record revision, fixtures, exact test filters and artifacts in the QA handoff. | TOUR-I01–I04 |
+| TOUR-I05 | P0 | Done | Android | Added five JVM repository regressions and three Compose flow cases for replay, Mood handoff and widget precedence. Targeted JVM suite passed; productionDebug app/test APKs assembled; affected lint passed (0 errors). Revision, fixtures, filters, APKs and reports are recorded in the [host validation handoff](validation/2026-12-01-app-tour-implementation-handoff.md). Emulator execution remains in TOUR-Q01. | TOUR-I01–I04 |
 | **TOUR-Q01** | **P0** | **Backlog** | **QA, Android** | **Run the complete emulator acceptance below against the implemented revision.** Collect results and evidence, fix defects and retest affected scenarios within this item. Close with a disposition for every acceptance criterion. | **All implementation items complete** |
 
 ## TOUR-Q01 · Emulator acceptance
