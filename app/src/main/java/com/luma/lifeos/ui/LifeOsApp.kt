@@ -666,7 +666,7 @@ fun LifeOsApp(
     LaunchedEffect(widgetAction?.widgetId, widgetAction?.token, lockSnapshot.loadStatus, lockSnapshot.policy?.generation) {
         val request = widgetAction ?: return@LaunchedEffect
         leaveTourForIncomingLaunch()
-        if (lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
+        if (appLockCoordinator != null && lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
         if (lockSnapshot.loadStatus == LockLoadStatus.ERROR) {
             widgetActionError = true
             onWidgetActionConsumed()
@@ -732,7 +732,7 @@ fun LifeOsApp(
         lockSnapshot.loadStatus, lockSnapshot.policy?.generation) {
         val request = reminderAction ?: return@LaunchedEffect
         leaveTourForIncomingLaunch()
-        if (lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
+        if (appLockCoordinator != null && lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
         if (lockSnapshot.loadStatus == LockLoadStatus.ERROR) {
             widgetActionError = true
             onReminderActionConsumed()
@@ -1982,7 +1982,7 @@ fun LifeOsApp(
             leaveTourForIncomingLaunch()
             if (focusRuntime != null && (focusState.runtime.loading ||
                     (focusState.runtime.loadFailed && !focusState.runtime.emergencyExitConfirmed))) return@LaunchedEffect
-            if (lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
+            if (appLockCoordinator != null && lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
             if (lockSnapshot.loadStatus == LockLoadStatus.ERROR) {
                 widgetActionError = true
                 pendingWidgetLaunchForUnlock = null
@@ -2031,7 +2031,7 @@ fun LifeOsApp(
             leaveTourForIncomingLaunch()
             if (focusRuntime != null && (focusState.runtime.loading ||
                     (focusState.runtime.loadFailed && !focusState.runtime.emergencyExitConfirmed))) return@LaunchedEffect
-            if (lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
+            if (appLockCoordinator != null && lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
             if (lockSnapshot.loadStatus == LockLoadStatus.ERROR) {
                 widgetActionError = true
                 pendingReminderLaunchForUnlock = null
@@ -2087,7 +2087,7 @@ fun LifeOsApp(
             leaveTourForIncomingLaunch()
             if (focusRuntime != null && (focusState.runtime.loading ||
                     (focusState.runtime.loadFailed && !focusState.runtime.emergencyExitConfirmed))) return@LaunchedEffect
-            if (lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
+            if (appLockCoordinator != null && lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
             if (lockSnapshot.loadStatus == LockLoadStatus.ERROR) {
                 onFocusInvitationLaunchConsumed()
                 return@LaunchedEffect

@@ -183,6 +183,7 @@ class SettingsHubFlowTest {
         val consumedOffer = AtomicReference<Long?>()
         val preparedOffers = AtomicInteger()
         val completedTours = AtomicInteger()
+        var persistedStep = AppTourStepId.PLAN
         show(
             StateRestorationTester(compose),
             available = false,
@@ -194,7 +195,12 @@ class SettingsHubFlowTest {
                 stepId
             },
             onAdvanceAutomaticTour = { backwards ->
-                if (backwards) AppTourStepId.PLAN else AppTourStepId.CAPTURE
+                persistedStep = when (persistedStep) {
+                    AppTourStepId.PLAN -> if (backwards) AppTourStepId.PLAN else AppTourStepId.CAPTURE
+                    AppTourStepId.CAPTURE -> if (backwards) AppTourStepId.PLAN else AppTourStepId.REVIEW
+                    AppTourStepId.REVIEW -> if (backwards) AppTourStepId.CAPTURE else AppTourStepId.REVIEW
+                }
+                persistedStep
             },
             onCompleteAutomaticTour = { completedTours.incrementAndGet(); true },
         )
@@ -215,6 +221,27 @@ class SettingsHubFlowTest {
             assertEquals(1, preparedOffers.get())
             assertEquals(1, completedTours.get())
         }
+    }
+
+    @Test fun doubleTapOnAutomaticMoodActionOpensOnlyOneEditor() {
+        val completedTours = AtomicInteger()
+        show(
+            StateRestorationTester(compose),
+            available = false,
+            automaticTourEntry = AppTourAutomaticEntry(43L, AppTourStepId.REVIEW),
+            onPrepareAutomaticTourEntry = { requestId, stepId ->
+                assertEquals(43L, requestId)
+                stepId
+            },
+            onCompleteAutomaticTour = { completedTours.incrementAndGet(); true },
+        )
+
+        awaitTag("app_tour_step_review")
+        compose.onNodeWithTag("app_tour_try_mood").performTouchInput { doubleClick(center) }
+        awaitTag("screen_mood")
+        compose.onNodeWithTag("screen_app_tour").assertDoesNotExist()
+        compose.onAllNodesWithTag("screen_mood").assertCountEquals(1)
+        compose.runOnIdle { assertEquals(1, completedTours.get()) }
     }
 
     @Test fun explicitWidgetLaunchTakesPriorityOverAutomaticTourOffer() {
