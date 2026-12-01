@@ -2019,4 +2019,5 @@
     <string name="app_tour_capture_mood_only">در امروز، «%1$s» را بزنید و حالتان را انتخاب کنید.</string>
     <string name="app_tour_capture_memory_only">برای نوشتن لحظه‌ای که می‌خواهید نگه دارید، در امروز «%1$s» را بزنید.</string>
     <string name="app_tour_progress_announcement">%1$s؛ %2$s</string>
+    <string name="settings_app_tour_description">راهنمای کوتاه امروز، ثبت سریع و مرور را دوباره ببینید.</string>
 </resources>

@@ -2018,4 +2018,5 @@
     <string name="app_tour_capture_mood_only">In Today, tap %1$s and choose how you feel.</string>
     <string name="app_tour_capture_memory_only">Tap %1$s in Today to write down a moment you want to keep.</string>
     <string name="app_tour_progress_announcement">%1$s. %2$s</string>
+    <string name="settings_app_tour_description">Replay the short tour of Today, Quick Capture and Review.</string>
 </resources>

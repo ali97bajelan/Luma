@@ -1652,6 +1652,13 @@ fun LifeOsApp(
                     onFocus = { navController.navigate("settings_focus") },
                     appLockAvailable = lockCredentialService != null && appLockCoordinator != null,
                     onAppLock = { navController.navigate(AppRoutes.APP_LOCK_SETTINGS) { launchSingleTop = true } },
+                    onAppTour = {
+                        navController.navigate(
+                            AppRoutes.appTour(AppTourEntryOrigin.SETTINGS, AppTourStepId.PLAN),
+                        ) {
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
             if (focusRuntime != null) composable("settings_focus") {

@@ -2042,4 +2042,5 @@
     <string name="app_tour_capture_mood_only">Dans Aujourd’hui, touchez « %1$s » et choisissez ce que vous ressentez.</string>
     <string name="app_tour_capture_memory_only">Dans Aujourd’hui, touchez « %1$s » pour noter un moment à garder.</string>
     <string name="app_tour_progress_announcement">%1$s. %2$s</string>
+    <string name="settings_app_tour_description">Revoyez la visite d’Aujourd’hui, de la saisie rapide et du bilan.</string>
 </resources>

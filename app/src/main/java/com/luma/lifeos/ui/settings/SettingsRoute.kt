@@ -21,12 +21,25 @@ import com.luma.lifeos.ui.common.LumaReadingPane
 import com.luma.lifeos.ui.common.PageNavigation
 
 @Composable
-fun SettingsRoute(backupAvailable: Boolean, privacyAvailable: Boolean, integrationsAvailable: Boolean,
-    onLanguage: () -> Unit, onBackup: () -> Unit, onPrivacy: () -> Unit, onIntegrations: () -> Unit,
-    onBack: (() -> Unit)? = null, widgetsAvailable: Boolean = false, onWidgets: () -> Unit = {},
-    remindersAvailable: Boolean = false, onReminders: () -> Unit = {},
-    focusAvailable: Boolean = false, onFocus: () -> Unit = {},
-    appLockAvailable: Boolean = false, onAppLock: () -> Unit = {}) {
+fun SettingsRoute(
+    backupAvailable: Boolean,
+    privacyAvailable: Boolean,
+    integrationsAvailable: Boolean,
+    onLanguage: () -> Unit,
+    onBackup: () -> Unit,
+    onPrivacy: () -> Unit,
+    onIntegrations: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    widgetsAvailable: Boolean = false,
+    onWidgets: () -> Unit = {},
+    remindersAvailable: Boolean = false,
+    onReminders: () -> Unit = {},
+    focusAvailable: Boolean = false,
+    onFocus: () -> Unit = {},
+    appLockAvailable: Boolean = false,
+    onAppLock: () -> Unit = {},
+    onAppTour: () -> Unit = {},
+) {
     BackHandler(enabled = onBack != null) { onBack?.invoke() }
     AppPageScaffold(
         title = stringResource(R.string.settings),
@@ -39,6 +52,13 @@ fun SettingsRoute(backupAvailable: Boolean, privacyAvailable: Boolean, integrati
             .verticalScroll(rememberScrollState()).padding(LumaUi.PageGutter),
             verticalArrangement = Arrangement.spacedBy(LumaUi.SectionGap)) {
             Text(stringResource(R.string.settings_hub_description))
+            SettingsRow(
+                R.string.app_tour_title,
+                R.string.settings_app_tour_description,
+                "settings_app_tour",
+                R.drawable.ic_info,
+                onAppTour,
+            )
             if (appLockAvailable) SettingsRow(R.string.app_lock_settings_title, R.string.app_lock_privacy_description,
                 "settings_app_lock", R.drawable.ic_settings_lock, onAppLock)
             if (widgetsAvailable) SettingsRow(
