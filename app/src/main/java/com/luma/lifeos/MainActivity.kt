@@ -1,5 +1,6 @@
 package com.luma.lifeos
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -28,10 +29,12 @@ import com.luma.lifeos.reminders.FocusInvitationOpenRequest
 import com.luma.lifeos.reminders.focusInvitationOpenRequest
 import com.luma.lifeos.reminders.reminderActionRequest
 import com.luma.lifeos.reminders.enqueueReminderReconciliation
+import com.luma.lifeos.tour.AppTourLaunchViewModel
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private lateinit var widgetLaunches: WidgetLaunchViewModel
+    private lateinit var appTourLaunch: AppTourLaunchViewModel
     private var reminderLaunch by mutableStateOf<ReminderOpenRequest?>(null)
     private var reminderAction by mutableStateOf<ReminderActionRequest?>(null)
     private var focusInvitationLaunch by mutableStateOf<FocusInvitationOpenRequest?>(null)
@@ -50,13 +53,23 @@ class MainActivity : ComponentActivity() {
         setTheme(if (darkTheme) R.style.Theme_PersonalLifeOS_Dark else R.style.Theme_PersonalLifeOS_Light)
         super.onCreate(savedInstanceState)
         widgetLaunches = ViewModelProvider(this)[WidgetLaunchViewModel::class.java]
-        if (savedInstanceState == null) enqueueWidgetLaunch(intent)
+        appTourLaunch = ViewModelProvider(this)[AppTourLaunchViewModel::class.java]
         if (savedInstanceState == null) {
+            var hasExplicitRequest = enqueueWidgetLaunch(intent)
             reminderAction = reminderActionRequest(intent)
             reminderLaunch = if (reminderAction == null) reminderOpenRequest(intent) else null
             focusInvitationLaunch = focusInvitationOpenRequest(intent)
+            widgetAction = WidgetIntents.decodePendingMutation(intent)
+            hasExplicitRequest = hasExplicitRequest ||
+                reminderAction != null || reminderLaunch != null ||
+                focusInvitationLaunch != null || widgetAction != null
+
+            if (intent.isOrdinaryLauncherEntry() && !hasExplicitRequest) {
+                appTourLaunch.onOrdinaryLauncherStart()
+            } else {
+                appTourLaunch.onExplicitLaunch()
+            }
         }
-        if (savedInstanceState == null) widgetAction = WidgetIntents.decodePendingMutation(intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT,
@@ -71,6 +84,7 @@ class MainActivity : ComponentActivity() {
         val storage = luma.storage
         setContent {
             val widgetLaunch = widgetLaunches.pending.collectAsStateWithLifecycle().value
+            val automaticTourEntry = appTourLaunch.automaticEntry.collectAsStateWithLifecycle().value
             LifeOsTheme {
                 LifeOsApp(
                     luma.protectedLifeEvents,
@@ -125,19 +139,36 @@ class MainActivity : ComponentActivity() {
                     onReminderLaunchConsumed = { reminderLaunch = null },
                     reminderAction = reminderAction,
                     onReminderActionConsumed = { reminderAction = null },
+                    automaticTourEntry = automaticTourEntry,
+                    onAutomaticTourEntryConsumed = appTourLaunch::consumeAutomaticEntry,
+                    onPrepareAutomaticTourEntry = appTourLaunch::prepareAutomaticEntry,
                 )
             }
         }
     }
 
-    public override fun onNewIntent(intent: android.content.Intent) {
+    public override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        enqueueWidgetLaunch(intent)
+        var hasExplicitRequest = enqueueWidgetLaunch(intent)
         reminderAction = reminderActionRequest(intent)
         reminderLaunch = if (reminderAction == null) reminderOpenRequest(intent) else null
         focusInvitationLaunch = focusInvitationOpenRequest(intent)
         widgetAction = WidgetIntents.decodePendingMutation(intent)
+        hasExplicitRequest = hasExplicitRequest ||
+            reminderAction != null || reminderLaunch != null ||
+            focusInvitationLaunch != null || widgetAction != null
+
+        if (intent.isOrdinaryLauncherEntry() && !hasExplicitRequest) {
+            appTourLaunch.onOrdinaryLauncherStart()
+        } else {
+            appTourLaunch.onExplicitLaunch()
+        }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        if (::appTourLaunch.isInitialized) appTourLaunch.onUserInteraction()
     }
 
     override fun onStart() {
@@ -160,7 +191,12 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
-    private fun enqueueWidgetLaunch(intent: android.content.Intent) {
-        WidgetIntents.decode(intent)?.let(widgetLaunches::enqueue)
+    private fun enqueueWidgetLaunch(intent: Intent): Boolean {
+        val destination = WidgetIntents.decode(intent) ?: return false
+        widgetLaunches.enqueue(destination)
+        return true
     }
+
+    private fun Intent.isOrdinaryLauncherEntry(): Boolean =
+        action == Intent.ACTION_MAIN && hasCategory(Intent.CATEGORY_LAUNCHER)
 }

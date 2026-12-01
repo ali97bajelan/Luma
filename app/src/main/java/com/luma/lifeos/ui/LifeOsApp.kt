@@ -35,7 +35,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import com.luma.lifeos.domain.repository.PhotoRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -86,6 +88,10 @@ import com.luma.lifeos.ui.habits.HabitEditorRoute
 import com.luma.lifeos.ui.habits.HabitDetailRoute
 import com.luma.lifeos.ui.navigation.AppRoutes
 import com.luma.lifeos.ui.navigation.PrimaryDestination
+import com.luma.lifeos.tour.AppTourAutomaticEntry
+import com.luma.lifeos.tour.AppTourDestinationContent
+import com.luma.lifeos.tour.AppTourEntryOrigin
+import com.luma.lifeos.tour.AppTourStepId
 import com.luma.lifeos.ui.navigation.PrimaryNavigationBar
 import com.luma.lifeos.ui.navigation.CatalogEditorResult
 import com.luma.lifeos.ui.navigation.CatalogEntity
@@ -151,6 +157,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 import com.luma.lifeos.focus.AllowedFocusApps
 import com.luma.lifeos.focus.FocusNavigationGuard
 import com.luma.lifeos.focus.FocusPendingDestination
@@ -200,6 +207,14 @@ private const val MEMORY_LIBRARY_RESTRICTED_CAPTURE_SAVED_ID_KEY = "memory_libra
 private const val RESTRICTED_CAPTURE_INITIAL_KIND_KEY = "restricted_capture_initial_kind"
 private const val RESTRICTED_CAPTURE_INITIAL_TIME_KEY = "restricted_capture_initial_time"
 private const val RESTRICTED_CAPTURE_INITIAL_REQUEST_CONSUMED_KEY = "restricted_capture_initial_request_consumed"
+
+private enum class AppTourLaunchReadiness {
+    Waiting,
+    Ready,
+    Abandoned,
+}
+
+private const val APP_TOUR_GATE_TIMEOUT_MILLIS = 250L
 
 private data class PendingWidgetActionConfirmation(
     val request: WidgetActionRequest,
@@ -264,6 +279,10 @@ fun LifeOsApp(
     onLockUnlockRequested: () -> Unit = {},
     lockSensitiveOperationGuard: LockSensitiveOperationGuard? = null,
     photoDraftAccessRegistry: com.luma.lifeos.lock.PhotoDraftAccessRegistry? = null,
+    automaticTourEntry: AppTourAutomaticEntry? = null,
+    onAutomaticTourEntryConsumed: (Long) -> Unit = {},
+    onPrepareAutomaticTourEntry: suspend (Long, AppTourStepId) -> AppTourStepId? = { _, _ -> null },
+    appTourDestinationContent: AppTourDestinationContent? = null,
 ) {
     if (usage != null) UsageForegroundRefresh(usage)
     if (health != null) com.luma.lifeos.ui.health.HealthForegroundRefresh(health)
@@ -290,6 +309,11 @@ fun LifeOsApp(
         moodDraftStore ?: FileMoodDraftStore(applicationContext)
     }
     val navController = rememberNavController()
+    fun leaveTourForIncomingLaunch() {
+        if (navController.currentBackStackEntry?.destination?.route == AppRoutes.APP_TOUR) {
+            navController.popBackStack()
+        }
+    }
     val focusViewModel = if (focusRuntime == null) null else {
         val focusFactory = remember(focusRuntime, focusRepository, todos, focusProductRepository) {
             viewModelFactory {
@@ -636,6 +660,7 @@ fun LifeOsApp(
     }
     LaunchedEffect(widgetAction?.widgetId, widgetAction?.token, lockSnapshot.loadStatus, lockSnapshot.policy?.generation) {
         val request = widgetAction ?: return@LaunchedEffect
+        leaveTourForIncomingLaunch()
         if (lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
         if (lockSnapshot.loadStatus == LockLoadStatus.ERROR) {
             widgetActionError = true
@@ -701,6 +726,7 @@ fun LifeOsApp(
     LaunchedEffect(reminderAction?.kind, reminderAction?.id, reminderAction?.action, reminderAction?.token,
         lockSnapshot.loadStatus, lockSnapshot.policy?.generation) {
         val request = reminderAction ?: return@LaunchedEffect
+        leaveTourForIncomingLaunch()
         if (lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
         if (lockSnapshot.loadStatus == LockLoadStatus.ERROR) {
             widgetActionError = true
@@ -1025,6 +1051,41 @@ fun LifeOsApp(
             startDestination = PrimaryDestination.TODAY.route,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
+            appTourDestinationContent?.let { renderTour ->
+                composable(
+                    route = AppRoutes.APP_TOUR,
+                    arguments = listOf(
+                        navArgument("origin") { type = NavType.StringType },
+                        navArgument("step") { type = NavType.StringType },
+                    ),
+                ) { entry ->
+                    val origin = AppTourEntryOrigin.fromRouteValue(entry.arguments?.getString("origin"))
+                    val stepId = entry.arguments?.getString("step")
+                        ?.let(AppTourStepId::fromStorageId)
+                    if (origin != null && stepId != null) {
+                        renderTour(origin, stepId) {
+                            if (origin == AppTourEntryOrigin.AUTOMATIC) {
+                                if (!navController.popBackStack(AppRoutes.TODAY, inclusive = false)) {
+                                    navController.navigate(AppRoutes.TODAY) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            inclusive = false
+                                        }
+                                        launchSingleTop = true
+                                    }
+                                }
+                            } else {
+                                navController.popBackStack()
+                            }
+                        }
+                    } else {
+                        LaunchedEffect(entry) {
+                            if (!navController.popBackStack()) {
+                                navController.navigate(AppRoutes.TODAY) { launchSingleTop = true }
+                            }
+                        }
+                    }
+                }
+            }
             if (restrictedCaptureService != null) composable(AppRoutes.RESTRICTED_CAPTURE) { entry ->
                 val initialKind = remember(entry) {
                     entry.savedStateHandle.get<String>(RESTRICTED_CAPTURE_INITIAL_KIND_KEY)
@@ -1815,6 +1876,7 @@ fun LifeOsApp(
             focusState.runtime.loadFailed, focusState.runtime.navigationGuarded,
             lockSnapshot.loadStatus, lockSnapshot.policy?.generation, lockSnapshot.grant) {
             val request = widgetLaunch ?: return@LaunchedEffect
+            leaveTourForIncomingLaunch()
             if (focusRuntime != null && (focusState.runtime.loading ||
                     (focusState.runtime.loadFailed && !focusState.runtime.emergencyExitConfirmed))) return@LaunchedEffect
             if (lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
@@ -1863,6 +1925,7 @@ fun LifeOsApp(
             focusState.runtime.loadFailed, focusState.runtime.navigationGuarded,
             lockSnapshot.loadStatus, lockSnapshot.policy?.generation, lockSnapshot.grant) {
             val request = reminderLaunch ?: return@LaunchedEffect
+            leaveTourForIncomingLaunch()
             if (focusRuntime != null && (focusState.runtime.loading ||
                     (focusState.runtime.loadFailed && !focusState.runtime.emergencyExitConfirmed))) return@LaunchedEffect
             if (lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
@@ -1918,6 +1981,7 @@ fun LifeOsApp(
             lockSnapshot.loadStatus,
         ) {
             val request = focusInvitationLaunch ?: return@LaunchedEffect
+            leaveTourForIncomingLaunch()
             if (focusRuntime != null && (focusState.runtime.loading ||
                     (focusState.runtime.loadFailed && !focusState.runtime.emergencyExitConfirmed))) return@LaunchedEffect
             if (lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
@@ -1933,6 +1997,61 @@ fun LifeOsApp(
             focusInvitationOpenToHandle = request
             navController.navigate(AppRoutes.FOCUS) { launchSingleTop = true }
             onFocusInvitationLaunchConsumed()
+        }
+        val explicitLaunchPending = widgetLaunch != null ||
+            widgetAction != null || reminderLaunch != null || reminderAction != null ||
+            focusInvitationLaunch != null || pendingWidgetAction != null ||
+            pendingReminderAction != null || focusInvitationOpenToHandle != null
+        val automaticTourLaunchReadiness = when {
+            currentRoute == null -> AppTourLaunchReadiness.Waiting
+            currentRoute != AppRoutes.TODAY || explicitLaunchPending ||
+                appLockUnlockVisible || focusNavigationGuard.pendingDestination != null ||
+                appLockCoordinator?.pendingBrowseRequest() != null ||
+                capturing || widgetQuickCapture || pendingCaptureResume != null ||
+                pendingWidgetLaunchForUnlock != null || pendingReminderLaunchForUnlock != null ||
+                widgetActionError -> AppTourLaunchReadiness.Abandoned
+            lockPolicyInitializing ||
+                (focusRuntime != null &&
+                    (!focusState.runtime.initialized || focusState.runtime.loading) &&
+                    !focusState.runtime.emergencyExitConfirmed) -> AppTourLaunchReadiness.Waiting
+            appLockGateVisible || focusGateVisible || isFocusGuarded() ->
+                AppTourLaunchReadiness.Abandoned
+            else -> AppTourLaunchReadiness.Ready
+        }
+        val latestAutomaticTourLaunchReadiness =
+            rememberUpdatedState(automaticTourLaunchReadiness)
+        LaunchedEffect(automaticTourEntry?.requestId, appTourDestinationContent) {
+            val offer = automaticTourEntry ?: return@LaunchedEffect
+            if (appTourDestinationContent == null) return@LaunchedEffect
+            val readiness = withTimeoutOrNull(APP_TOUR_GATE_TIMEOUT_MILLIS) {
+                snapshotFlow { latestAutomaticTourLaunchReadiness.value }
+                    .first { it != AppTourLaunchReadiness.Waiting }
+            }
+            if (readiness != AppTourLaunchReadiness.Ready) {
+                onAutomaticTourEntryConsumed(offer.requestId)
+                return@LaunchedEffect
+            }
+            if (navController.currentBackStackEntry?.destination?.route != AppRoutes.TODAY) {
+                onAutomaticTourEntryConsumed(offer.requestId)
+                return@LaunchedEffect
+            }
+            val stepId = onPrepareAutomaticTourEntry(offer.requestId, offer.stepId)
+            if (stepId == null) {
+                onAutomaticTourEntryConsumed(offer.requestId)
+                return@LaunchedEffect
+            }
+            if (latestAutomaticTourLaunchReadiness.value != AppTourLaunchReadiness.Ready ||
+                navController.currentBackStackEntry?.destination?.route != AppRoutes.TODAY
+            ) {
+                onAutomaticTourEntryConsumed(offer.requestId)
+                return@LaunchedEffect
+            }
+            navController.navigate(
+                AppRoutes.appTour(AppTourEntryOrigin.AUTOMATIC, stepId),
+            ) {
+                launchSingleTop = true
+            }
+            onAutomaticTourEntryConsumed(offer.requestId)
         }
         TodoActionFeedbackHost(backStackEntry, todos, snackbarHostState, todoRestoreGeneration)
         BackupDepartureFeedbackHost(backStackEntry, snackbarHostState, BackupDepartureSession.id)
