@@ -54,6 +54,7 @@ import com.luma.lifeos.ui.todo.TodayTasksActionState
 import com.luma.lifeos.ui.todo.TodayTasksCard
 import com.luma.lifeos.ui.todo.TodayTasksState
 import java.util.UUID
+import com.luma.lifeos.ui.tour.TourAnchorModifier
 
 @Composable
 fun TodayScreen(
@@ -105,6 +106,7 @@ fun TodayScreen(
     onRequestProtectedFocusUnlock: () -> Unit = {},
     onSearch: (() -> Unit)? = null,
     focusInProgressMillisFlow: kotlinx.coroutines.flow.StateFlow<Long>? = null,
+    tourAnchorModifier: TourAnchorModifier = { Modifier },
 ) {
     var choosingDateFor by rememberSaveable(date) { mutableStateOf<EventType?>(null) }
     var choosingCaptureDate by rememberSaveable(date) { mutableStateOf<String?>(null) }
@@ -138,7 +140,10 @@ fun TodayScreen(
                 }
             }
             item(key = "capture") {
-                TodayCaptureActions(onDateCapture = { requestCapture(it, date) })
+                TodayCaptureActions(
+                    onDateCapture = { requestCapture(it, date) },
+                    tourAnchorModifier = tourAnchorModifier,
+                )
             }
             if (date == deviceDate) {
                 if (todayTasks != null || habitsState != null || focusAction != null || focusReport != null) {

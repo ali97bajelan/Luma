@@ -30,7 +30,7 @@ import com.luma.lifeos.reminders.focusInvitationOpenRequest
 import com.luma.lifeos.reminders.reminderActionRequest
 import com.luma.lifeos.reminders.enqueueReminderReconciliation
 import com.luma.lifeos.tour.AppTourLaunchViewModel
-import com.luma.lifeos.ui.tour.AppTourRoute
+import com.luma.lifeos.ui.tour.AppTourOverlay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -148,8 +148,8 @@ class MainActivity : ComponentActivity() {
                     onAdvanceAutomaticTour = appTourLaunch::advanceAutomaticTour,
                     onSkipAutomaticTour = appTourLaunch::skipAutomaticTour,
                     onCompleteAutomaticTour = appTourLaunch::completeAutomaticTour,
-                    appTourOverlayContent = { origin, stepId, capabilities, actions ->
-                        AppTourRoute(origin, stepId, capabilities, actions)
+                    appTourOverlayContent = { origin, stepId, capabilities, actions, anchorBounds ->
+                        AppTourOverlay(origin, stepId, capabilities, actions, anchorBounds)
                     },
                 )
             }

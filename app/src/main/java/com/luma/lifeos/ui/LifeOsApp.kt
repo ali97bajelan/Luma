@@ -44,9 +44,14 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -96,6 +101,10 @@ import com.luma.lifeos.tour.AppTourSession
 import com.luma.lifeos.tour.AppTourEntryOrigin
 import com.luma.lifeos.tour.AppTourRouteActions
 import com.luma.lifeos.tour.AppTourStepId
+import com.luma.lifeos.ui.tour.AppTourAnchor
+import com.luma.lifeos.ui.tour.TourAnchorMeasurement
+import com.luma.lifeos.ui.tour.TourAnchorModifier
+import com.luma.lifeos.ui.tour.reportTourAnchor
 import com.luma.lifeos.ui.navigation.PrimaryNavigationBar
 import com.luma.lifeos.ui.navigation.CatalogEditorResult
 import com.luma.lifeos.ui.navigation.CatalogEntity
@@ -316,6 +325,10 @@ fun LifeOsApp(
         moodDraftStore ?: FileMoodDraftStore(applicationContext)
     }
     val navController = rememberNavController()
+    val todayTabFocusRequester = remember { FocusRequester() }
+    val settingsAppTourFocusRequester = remember { FocusRequester() }
+    val tourRootCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val tourAnchorMeasurements = remember { mutableStateMapOf<AppTourAnchor, TourAnchorMeasurement>() }
     val tourTransitionScope = rememberCoroutineScope()
     val focusViewModel = if (focusRuntime == null) null else {
         val focusFactory = remember(focusRuntime, focusRepository, todos, focusProductRepository) {
@@ -344,6 +357,7 @@ fun LifeOsApp(
     }
     val activeTourSession = AppTourSession.decode(tourSessionFlow?.collectAsStateWithLifecycle()?.value)
     val tourTransitionBusy = remember(backStackEntry) { mutableStateOf(false) }
+    var pendingTourFocusRestore by remember { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val entrySavedMessage = stringResource(R.string.entry_saved_feedback)
     val memorySavedMessage = stringResource(R.string.memory_library_saved)
@@ -353,6 +367,7 @@ fun LifeOsApp(
     fun cancelActiveTourForInterruption() {
         val owner = navController.currentBackStackEntry ?: return
         val session = AppTourSession.decode(owner.savedStateHandle.get<String>(APP_TOUR_SESSION_KEY)) ?: return
+        pendingTourFocusRestore = null
         owner.savedStateHandle[APP_TOUR_SESSION_KEY] = null
         tourTransitionBusy.value = false
         if (session.origin == AppTourEntryOrigin.SETTINGS &&
@@ -445,6 +460,43 @@ fun LifeOsApp(
     var todoRestoreGeneration by rememberSaveable { mutableStateOf(0) }
     var lastCaptureRestoreGeneration by rememberSaveable { mutableStateOf(todoRestoreGeneration) }
     val currentRoute = backStackEntry?.destination?.route
+    val tourOverlayVisible = activeTourSession != null &&
+        !(activeTourSession.origin == AppTourEntryOrigin.AUTOMATIC &&
+            automaticTourEntry?.holdRestoredSessionUntilConsumed == true) &&
+        currentRoute == AppRoutes.TODAY &&
+        appTourOverlayContent != null
+    val currentTourRootCoordinates = tourRootCoordinates.value
+
+    fun tourAnchorModifierForEntry(ownerEntryId: String): TourAnchorModifier = { anchor ->
+        Modifier.reportTourAnchor(
+            ownerEntryId = ownerEntryId,
+            anchor = anchor,
+            rootCoordinates = { currentTourRootCoordinates },
+            currentOwnerEntryId = { navController.currentBackStackEntry?.id },
+            onMeasurement = { reportedAnchor, measurement ->
+                if (measurement == null) {
+                    if (tourAnchorMeasurements[reportedAnchor]?.ownerEntryId == ownerEntryId) {
+                        tourAnchorMeasurements.remove(reportedAnchor)
+                    }
+                } else if (measurement.ownerEntryId == navController.currentBackStackEntry?.id) {
+                    tourAnchorMeasurements[reportedAnchor] = measurement
+                }
+            },
+        )
+    }
+
+    LaunchedEffect(pendingTourFocusRestore, currentRoute) {
+        val restoreTarget = pendingTourFocusRestore ?: return@LaunchedEffect
+        val requester = when {
+            restoreTarget == "today" && currentRoute == AppRoutes.TODAY -> todayTabFocusRequester
+            restoreTarget == "settings" && currentRoute == AppRoutes.SETTINGS -> settingsAppTourFocusRequester
+            else -> return@LaunchedEffect
+        }
+        androidx.compose.runtime.withFrameNanos { }
+        if (runCatching { requester.requestFocus() }.getOrDefault(false)) {
+            pendingTourFocusRestore = null
+        }
+    }
     val lockEventId = backStackEntry?.arguments?.getString("eventId")
     val eventScopedRoute = currentRoute in setOf(
         "event_detail/{eventId}", "journal_detail/{eventId}",
@@ -921,6 +973,7 @@ fun LifeOsApp(
 
     fun dismissTourSession(owner: NavBackStackEntry, session: AppTourSession) {
         if (!isTourSessionCurrent(owner, session)) return
+        pendingTourFocusRestore = if (session.origin == AppTourEntryOrigin.SETTINGS) "settings" else "today"
         owner.savedStateHandle[APP_TOUR_SESSION_KEY] = null
         tourTransitionBusy.value = false
         if (session.origin == AppTourEntryOrigin.SETTINGS) {
@@ -994,6 +1047,7 @@ fun LifeOsApp(
                 completed = onCompleteAutomaticTour()
                 val canOpenMood = completed && openMood && isTourSessionCurrent(owner, session)
                 if (completed && isTourSessionCurrent(owner, session)) {
+                    if (!canOpenMood) pendingTourFocusRestore = "today"
                     owner.savedStateHandle[APP_TOUR_SESSION_KEY] = null
                     tourTransitionBusy.value = false
                     if (canOpenMood && !latestTourInterrupted.value) {
@@ -1178,11 +1232,20 @@ fun LifeOsApp(
             null -> Unit
         }
     }
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coordinates ->
+                if (tourRootCoordinates.value !== coordinates) tourRootCoordinates.value = coordinates
+            }
+            .then(if (tourOverlayVisible) Modifier.testTag("app_tour_underlay_today") else Modifier),
+    ) {
     Scaffold(
-        modifier = if (appLockGateVisible || lockPolicyInitializing) {
-            Modifier.clearAndSetSemantics { }
-        } else Modifier,
+        modifier = when {
+            tourOverlayVisible -> Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }
+            appLockGateVisible || lockPolicyInitializing -> Modifier.clearAndSetSemantics { }
+            else -> Modifier
+        },
         snackbarHost = {
             SnackbarHost(
                 snackbarHostState,
@@ -1196,6 +1259,12 @@ fun LifeOsApp(
             if (primaryScreen && !isFocusGuarded()) {
                 PrimaryNavigationBar(
                     selectedRoute = currentRoute,
+                    tourAnchorModifier = if (tourOverlayVisible) {
+                        backStackEntry?.id?.let(::tourAnchorModifierForEntry) ?: { Modifier }
+                    } else {
+                        { Modifier }
+                    },
+                    todayFocusRequester = todayTabFocusRequester,
                     onNavigate = { route ->
                         cancelActiveTourForInterruption()
                         if (isFocusGuarded()) {
@@ -1434,6 +1503,11 @@ fun LifeOsApp(
                             },
                             onFocusHistory = ::openFocusHistory,
                             onRequestProtectedFocusUnlock = ::requestProtectedFocusUnlock,
+                            tourAnchorModifier = if (tourOverlayVisible) {
+                                tourAnchorModifierForEntry(destinationEntry.id)
+                            } else {
+                                { Modifier }
+                            },
                         )
                         PrimaryDestination.REVIEW -> {
                             if (reviews != null) WeeklyReviewRoute(reviews, currentDay.date, currentDay.zone,
@@ -1720,6 +1794,7 @@ fun LifeOsApp(
                     appLockAvailable = lockCredentialService != null && appLockCoordinator != null,
                     onAppLock = { navController.navigate(AppRoutes.APP_LOCK_SETTINGS) { launchSingleTop = true } },
                     onAppTour = { startSettingsReplay() },
+                    appTourFocusRequester = settingsAppTourFocusRequester,
                 )
             }
             if (focusRuntime != null) composable("settings_focus") {
@@ -2260,12 +2335,8 @@ fun LifeOsApp(
         TodoActionFeedbackHost(backStackEntry, todos, snackbarHostState, todoRestoreGeneration)
         BackupDepartureFeedbackHost(backStackEntry, snackbarHostState, BackupDepartureSession.id)
     }
-    if (activeTourSession != null &&
-        !(activeTourSession.origin == AppTourEntryOrigin.AUTOMATIC &&
-            automaticTourEntry?.holdRestoredSessionUntilConsumed == true) &&
-        backStackEntry?.destination?.route == AppRoutes.TODAY &&
-        appTourOverlayContent != null
-    ) {
+    val tourOwnerEntryId = backStackEntry?.id
+    if (tourOverlayVisible && activeTourSession != null && tourOwnerEntryId != null) {
         val capabilities = remember(todos, focusRuntime, calendar, reviews) {
             AppTourCapabilities(
                 tasks = todos != null,
@@ -2278,11 +2349,23 @@ fun LifeOsApp(
                 weeklyReview = reviews != null,
             )
         }
+        val anchor = when (activeTourSession.stepId) {
+            AppTourStepId.PLAN -> AppTourAnchor.TODAY_TAB
+            AppTourStepId.CAPTURE -> when {
+                capabilities.moodCapture -> AppTourAnchor.MOOD_CAPTURE
+                capabilities.memoryCapture -> AppTourAnchor.MEMORY_CAPTURE
+                else -> null
+            }
+            AppTourStepId.REVIEW -> AppTourAnchor.TIMELINE_TAB
+        }
+        val anchorMeasurement = anchor?.let(tourAnchorMeasurements::get)
+            ?.takeIf { it.ownerEntryId == tourOwnerEntryId && it.coordinates.isAttached }
         appTourOverlayContent(
             activeTourSession.origin,
             activeTourSession.stepId,
             capabilities,
             renderTourActions(activeTourSession),
+            anchorMeasurement?.bounds,
         )
     }
     val captureRecordDate = if (calendarCaptureDueDate != null) {

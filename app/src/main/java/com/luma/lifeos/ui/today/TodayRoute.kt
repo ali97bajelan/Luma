@@ -49,6 +49,8 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import androidx.compose.ui.Modifier
+import com.luma.lifeos.ui.tour.TourAnchorModifier
 
 @Composable
 fun TodayRoute(
@@ -94,6 +96,7 @@ fun TodayRoute(
     onSearch: (() -> Unit)? = null,
     focusInProgressMillisFlow: kotlinx.coroutines.flow.StateFlow<Long>? = null,
     authorizationEpoch: Pair<Long, Long> = 0L to 0L,
+    tourAnchorModifier: TourAnchorModifier = { Modifier },
 ) {
     var retry by remember { mutableIntStateOf(0) }
     var summaryRetry by remember { mutableIntStateOf(0) }
@@ -178,7 +181,8 @@ fun TodayRoute(
                 },
                 focusInProgressState = focusInProgressState.takeIf { showProtectedFocus },
                 onFocusReportRetry = { focusRetry++ }, onFocusHistory = onFocusHistory,
-                onRequestProtectedFocusUnlock = onRequestProtectedFocusUnlock, onSearch = onSearch)
+                onRequestProtectedFocusUnlock = onRequestProtectedFocusUnlock, onSearch = onSearch,
+                tourAnchorModifier = tourAnchorModifier)
         } else {
             val habitFactory = remember(habits) {
                 viewModelFactory { initializer { HabitsViewModel(habits, createSavedStateHandle()) } }
@@ -243,7 +247,8 @@ fun TodayRoute(
                 },
                 focusInProgressState = focusInProgressState.takeIf { showProtectedFocus },
                 onFocusReportRetry = { focusRetry++ }, onFocusHistory = onFocusHistory,
-                onRequestProtectedFocusUnlock = onRequestProtectedFocusUnlock, onSearch = onSearch)
+                onRequestProtectedFocusUnlock = onRequestProtectedFocusUnlock, onSearch = onSearch,
+                tourAnchorModifier = tourAnchorModifier)
         }
         TodoFamilyActionDialogs(
             state = todayTaskActions.familyAction,

@@ -1,6 +1,7 @@
 package com.luma.lifeos.tour
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.geometry.Rect
 
 enum class AppTourEntryOrigin(val routeValue: String) {
     AUTOMATIC("automatic"),
@@ -67,4 +68,5 @@ typealias AppTourOverlayContent = @Composable (
     stepId: AppTourStepId,
     capabilities: AppTourCapabilities,
     actions: AppTourRouteActions,
+    anchorBounds: Rect?,
 ) -> Unit

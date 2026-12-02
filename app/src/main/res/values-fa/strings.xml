@@ -1988,26 +1988,21 @@
 
     <string name="app_tour_title">راهنمای برنامه</string>
     <string name="app_tour_progress">مرحلهٔ %1$d از %2$d</string>
-    <string name="app_tour_heading_plan">امروز را مطابق خواستهٔ خودتان بسازید.</string>
-    <string name="app_tour_heading_capture">چیزی از روزتان ثبت کنید.</string>
-    <string name="app_tour_heading_review">چیزهایی را که ذخیره کرده‌اید پیدا کنید.</string>
-    <string name="app_tour_plan_body_all">امروز را باز کنید تا کارها و عادت‌هایتان را ببینید و یک جلسهٔ Focus را شروع کنید.</string>
-    <string name="app_tour_plan_body_no_focus">امروز را باز کنید تا کارها و عادت‌هایتان را ببینید.</string>
-    <string name="app_tour_plan_body_no_tasks">امروز را باز کنید تا عادت‌هایتان را ببینید و یک جلسهٔ تمرکز را شروع کنید.</string>
-    <string name="app_tour_plan_body_habits">امروز را باز کنید تا عادت‌هایتان را ببینید.</string>
-    <string name="app_tour_more_path">برای دسترسی به %1$s، بیشتر را باز کنید.</string>
+    <string name="app_tour_heading_plan">با امروز شروع کنید.</string>
+    <string name="app_tour_heading_capture">لحظه‌ای را ثبت کنید.</string>
+    <string name="app_tour_heading_review">موارد ذخیره‌شده را پیدا کنید.</string>
+    <string name="app_tour_plan_body_all">برای دیدن برنامهٔ روز، %1$s را باز کنید.</string>
+    <string name="app_tour_plan_features">%1$s شامل %2$s نیز می‌شود.</string>
     <string name="app_tour_list_two">%1$s و %2$s</string>
     <string name="app_tour_list_three">%1$s، %2$s و %3$s</string>
     <string name="app_tour_feature_tasks">کارها</string>
     <string name="app_tour_feature_habits">عادت‌ها</string>
     <string name="app_tour_feature_focus">تمرکز</string>
-    <string name="app_tour_replay_location">بعداً می‌توانید این راهنما را از بخش بیشتر و سپس تنظیمات پیدا کنید.</string>
-    <string name="app_tour_capture_body">در امروز، «%1$s» را بزنید و حالتان را انتخاب کنید. برای نوشتن لحظه‌ای که می‌خواهید نگه دارید، «%2$s» را بزنید.</string>
-    <string name="app_tour_capture_path">در %1$s یا %2$s، «%3$s» را بزنید تا موردی ثبت کنید.</string>
-    <string name="app_tour_timeline_description">نوشته‌ها و موارد ذخیره‌شده را بر اساس روز مرور کنید.</string>
-    <string name="app_tour_calendar_description">کارهای زمان‌بندی‌شده و خاطره‌های ذخیره‌شده را ببینید.</string>
-    <string name="app_tour_review_weekly_description">با ثبت موردهای بیشتر، از مرور برای نگاه دوباره به هفته‌تان استفاده کنید.</string>
-    <string name="app_tour_review_memory_description">برای مرور خاطره‌های ذخیره‌شده، از مرور استفاده کنید.</string>
+    <string name="app_tour_replay_location">برای دیدن دوبارهٔ این راهنما، از بیشتر به تنظیمات بروید.</string>
+    <string name="app_tour_capture_mood">برای ثبت حالتان از «%1$s» استفاده کنید.</string>
+    <string name="app_tour_capture_memory">برای نوشتن لحظه‌ای که می‌خواهید نگه دارید، از «%1$s» استفاده کنید.</string>
+    <string name="app_tour_capture_unavailable">موردهای ذخیره‌شدهٔ شما در %1$s نمایش داده می‌شوند.</string>
+    <string name="app_tour_timeline_description">برای مرور نوشته‌ها و موردها بر اساس روز، %1$s را باز کنید.</string>
     <string name="app_tour_continue">ادامه</string>
     <string name="app_tour_back">بازگشت</string>
     <string name="app_tour_skip">رد کردن راهنما</string>
@@ -2015,9 +2010,6 @@
     <string name="app_tour_done">تمام</string>
     <string name="app_tour_go_today">رفتن به امروز</string>
     <string name="app_tour_try_mood">ثبت حال‌وهوا</string>
-
-    <string name="app_tour_capture_mood_only">در امروز، «%1$s» را بزنید و حالتان را انتخاب کنید.</string>
-    <string name="app_tour_capture_memory_only">برای نوشتن لحظه‌ای که می‌خواهید نگه دارید، در امروز «%1$s» را بزنید.</string>
     <string name="app_tour_progress_announcement">%1$s؛ %2$s</string>
-    <string name="settings_app_tour_description">راهنمای کوتاه امروز، ثبت سریع و مرور را دوباره ببینید.</string>
+    <string name="settings_app_tour_description">راهنمای کوتاه امروز، ثبت و خط زمانی را دوباره ببینید.</string>
 </resources>

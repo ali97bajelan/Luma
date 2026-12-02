@@ -23,11 +23,14 @@ import androidx.compose.ui.unit.dp
 import com.luma.lifeos.R
 import com.luma.lifeos.domain.model.EventType
 import com.luma.lifeos.ui.common.LumaUi
+import com.luma.lifeos.ui.tour.AppTourAnchor
+import com.luma.lifeos.ui.tour.TourAnchorModifier
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TodayCaptureActions(
     onDateCapture: (EventType) -> Unit,
+    tourAnchorModifier: TourAnchorModifier = { Modifier },
 ) {
     val colors = MaterialTheme.colorScheme
     FlowRow(
@@ -49,8 +52,14 @@ internal fun TodayCaptureActions(
                 EventType.JOURNAL -> return@forEach
                 EventType.ACTIVITY, EventType.APP_USAGE -> return@forEach
             }
+            val tourAnchor = if (type == EventType.MOOD) {
+                AppTourAnchor.MOOD_CAPTURE
+            } else {
+                AppTourAnchor.MEMORY_CAPTURE
+            }
             FilledTonalButton(onClick = { onDateCapture(type) },
                 modifier = Modifier.heightIn(min = LumaUi.MinTouchTargetHeight)
+                    .then(tourAnchorModifier(tourAnchor))
                     .testTag("today_capture_${type.name.lowercase()}"),
                 shape = CircleShape,
                 colors = ButtonDefaults.filledTonalButtonColors(

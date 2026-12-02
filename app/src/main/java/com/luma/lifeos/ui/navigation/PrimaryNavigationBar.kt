@@ -11,6 +11,8 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -21,6 +23,8 @@ import androidx.compose.ui.unit.dp
 
 import com.luma.lifeos.R
 import com.luma.lifeos.ui.common.LumaUi
+import com.luma.lifeos.ui.tour.AppTourAnchor
+import com.luma.lifeos.ui.tour.TourAnchorModifier
 import com.luma.lifeos.ui.theme.onPrimaryFixed
 import com.luma.lifeos.ui.theme.primaryFixed
 
@@ -29,6 +33,8 @@ internal fun PrimaryNavigationBar(
     selectedRoute: String?,
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
+    tourAnchorModifier: TourAnchorModifier = { Modifier },
+    todayFocusRequester: FocusRequester? = null,
 ) {
     BoxWithConstraints(modifier = modifier) {
         val fontScale = LocalDensity.current.fontScale
@@ -41,8 +47,19 @@ internal fun PrimaryNavigationBar(
         ) {
             PrimaryDestination.entries.forEach { destination ->
                 val fullLabel = stringResource(destination.label)
+                val tourAnchor = when (destination) {
+                    PrimaryDestination.TODAY -> AppTourAnchor.TODAY_TAB
+                    PrimaryDestination.TIMELINE -> AppTourAnchor.TIMELINE_TAB
+                    else -> null
+                }
+                val anchorModifier = tourAnchor?.let(tourAnchorModifier) ?: Modifier
+                val focusModifier = if (destination == PrimaryDestination.TODAY && todayFocusRequester != null) {
+                    Modifier.focusRequester(todayFocusRequester)
+                } else {
+                    Modifier
+                }
                 NavigationBarItem(
-                    modifier = Modifier.testTag("nav_${destination.route}"),
+                    modifier = anchorModifier.then(focusModifier).testTag("nav_${destination.route}"),
                     selected = selectedRoute == destination.route,
                     onClick = { onNavigate(destination.route) },
                     icon = {

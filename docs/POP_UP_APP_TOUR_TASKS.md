@@ -6,8 +6,8 @@ Proposed · 2 December 2026
 | ID | Priority | Status | Owner | Deliverable and completion evidence | Depends on |
 | --- | --- | --- | --- | --- | --- |
 | POP-I01 | P0 | Complete | Android | One saved shell session, guarded activation, replay return and interruption handling. Existing repository and targeted replay/interruption tests pass. | Spec review |
-| POP-I02 | P0 | Proposed | Android, design | Working spotlight and centered fallback with modal focus, complete touch blocking and inset-aware layout. Placement and modal interaction tests pass. | POP-I01 |
-| POP-I03 | P0 | Proposed | Android, localization | Three short EN/FR/FA lessons and all exits. Targeted tests prove fallback, Back, replay and exactly-once Mood handoff. | POP-I01, POP-I02 |
+| POP-I02 | P0 | Complete | Android, design | Measured anchors, inset-aware spotlight and centered fallback with modal focus and touch blocking. Placement and Compose regression coverage added; `./gradlew check` passes. | POP-I01 |
+| POP-I03 | P0 | Complete | Android, localization | Three short EN/FR/FA lessons, capability fallbacks and all exits. Compose coverage added for fallback, Back, replay and exactly-once Mood save; `./gradlew check` passes (connected tests not run per request). | POP-I01, POP-I02 |
 | POP-Q01 | P0 | Unverified | QA | Record a result and link evidence for each acceptance criterion on the matching QA build. | POP-I01–I03 |
 
 ## POP-Q01 device acceptance

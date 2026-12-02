@@ -11,6 +11,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,7 @@ fun SettingsRoute(
     appLockAvailable: Boolean = false,
     onAppLock: () -> Unit = {},
     onAppTour: () -> Unit = {},
+    appTourFocusRequester: FocusRequester? = null,
 ) {
     BackHandler(enabled = onBack != null) { onBack?.invoke() }
     AppPageScaffold(
@@ -58,6 +61,7 @@ fun SettingsRoute(
                 "settings_app_tour",
                 R.drawable.ic_info,
                 onAppTour,
+                focusRequester = appTourFocusRequester,
             )
             if (appLockAvailable) SettingsRow(R.string.app_lock_settings_title, R.string.app_lock_privacy_description,
                 "settings_app_lock", R.drawable.ic_settings_lock, onAppLock)
@@ -87,9 +91,23 @@ fun SettingsRoute(
 }
 
 @Composable
-private fun SettingsRow(@StringRes title: Int, @StringRes description: Int, tag: String, @DrawableRes icon: Int, onClick: () -> Unit) {
-    LumaChoiceRow(title = stringResource(title), icon = icon, onClick = onClick,
-        modifier = Modifier.testTag(tag), supportingText = stringResource(description), showChevron = true)
+private fun SettingsRow(
+    @StringRes title: Int,
+    @StringRes description: Int,
+    tag: String,
+    @DrawableRes icon: Int,
+    onClick: () -> Unit,
+    focusRequester: FocusRequester? = null,
+) {
+    val focusModifier = focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier
+    LumaChoiceRow(
+        title = stringResource(title),
+        icon = icon,
+        onClick = onClick,
+        modifier = focusModifier.testTag(tag),
+        supportingText = stringResource(description),
+        showChevron = true,
+    )
 }
 
 @Composable

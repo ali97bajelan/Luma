@@ -1,5 +1,6 @@
 package com.luma.lifeos.settings
 
+import android.view.KeyEvent
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -16,7 +17,7 @@ import com.luma.lifeos.ui.LifeOsApp
 import com.luma.lifeos.ui.privacy.AppDataReset
 import com.luma.lifeos.ui.settings.SettingsRoute
 import com.luma.lifeos.ui.theme.LifeOsTheme
-import com.luma.lifeos.ui.tour.AppTourRoute
+import com.luma.lifeos.ui.tour.AppTourOverlay
 import com.luma.lifeos.tour.AppTourAutomaticEntry
 import com.luma.lifeos.tour.AppTourStepId
 import com.luma.lifeos.widget.WidgetDestination
@@ -167,13 +168,17 @@ class SettingsHubFlowTest {
         openSettings()
         compose.onNodeWithTag("settings_app_tour").performScrollTo().performClick()
         awaitTag("app_tour_step_plan")
-        compose.onNodeWithTag("screen_today").assertExists()
+        compose.onNodeWithTag("app_tour_underlay_today").assertExists()
+        compose.onNodeWithTag("screen_today").assertDoesNotExist()
+        compose.onNodeWithTag("app_tour_spotlight").assertExists()
         compose.onNodeWithTag("app_tour_continue").performClick()
         awaitTag("app_tour_step_capture")
 
         restoration.emulateSavedInstanceStateRestore()
         awaitTag("app_tour_step_capture")
-        compose.onNodeWithTag("screen_today").assertExists()
+        compose.onNodeWithTag("app_tour_underlay_today").assertExists()
+        compose.onNodeWithTag("screen_today").assertDoesNotExist()
+        compose.onNodeWithTag("app_tour_spotlight").assertExists()
         compose.onNodeWithTag("app_tour_continue").performClick()
         awaitTag("app_tour_step_review")
         compose.onNodeWithTag("app_tour_back").performClick()
@@ -182,9 +187,79 @@ class SettingsHubFlowTest {
         awaitTag("app_tour_step_review")
         compose.onNodeWithTag("app_tour_done").performClick()
         awaitTag("screen_settings")
-        compose.onNodeWithTag("settings_app_tour").assertHasClickAction()
+        compose.onNodeWithTag("settings_app_tour").assertHasClickAction().assertIsFocused()
 
         compose.runOnIdle { assertEquals(0, automaticCallbacks.get()) }
+
+        compose.onNodeWithTag("settings_app_tour").performScrollTo().performClick()
+        awaitTag("app_tour_step_plan")
+        compose.onNodeWithTag("app_tour_header_close").performClick()
+        awaitTag("screen_settings")
+        compose.onNodeWithTag("settings_app_tour").performScrollTo().performClick()
+        awaitTag("app_tour_step_plan")
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        awaitTag("screen_settings")
+        compose.runOnIdle { assertEquals(0, automaticCallbacks.get()) }
+    }
+
+    @Test fun automaticBackAndSkipReturnToTodayWithoutOpeningMood() {
+        val skippedTours = AtomicInteger()
+        val completedTours = AtomicInteger()
+        show(
+            StateRestorationTester(compose),
+            available = false,
+            automaticTourEntry = AppTourAutomaticEntry(47L, AppTourStepId.PLAN),
+            onPrepareAutomaticTourEntry = { requestId, stepId ->
+                assertEquals(47L, requestId)
+                stepId
+            },
+            onAdvanceAutomaticTour = { backwards ->
+                if (backwards) AppTourStepId.PLAN else AppTourStepId.CAPTURE
+            },
+            onSkipAutomaticTour = { skippedTours.incrementAndGet(); true },
+            onCompleteAutomaticTour = { completedTours.incrementAndGet(); true },
+        )
+
+        awaitTag("app_tour_step_plan")
+        compose.onNodeWithTag("app_tour_continue").performClick()
+        awaitTag("app_tour_step_capture")
+        compose.onNodeWithTag("app_tour_back").performClick()
+        awaitTag("app_tour_step_plan")
+        compose.onNodeWithTag("app_tour_continue").performClick()
+        awaitTag("app_tour_step_capture")
+        compose.onNodeWithTag("app_tour_skip").performClick()
+        awaitTag("screen_today")
+        compose.onNodeWithTag("screen_app_tour").assertDoesNotExist()
+        compose.onNodeWithTag("screen_mood").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(1, skippedTours.get())
+            assertEquals(0, completedTours.get())
+        }
+    }
+
+    @Test fun androidBackAtFirstAutomaticStepSkipsToToday() {
+        val skippedTours = AtomicInteger()
+        val completedTours = AtomicInteger()
+        show(
+            StateRestorationTester(compose),
+            available = false,
+            automaticTourEntry = AppTourAutomaticEntry(48L, AppTourStepId.PLAN),
+            onPrepareAutomaticTourEntry = { requestId, stepId ->
+                assertEquals(48L, requestId)
+                stepId
+            },
+            onSkipAutomaticTour = { skippedTours.incrementAndGet(); true },
+            onCompleteAutomaticTour = { completedTours.incrementAndGet(); true },
+        )
+
+        awaitTag("app_tour_step_plan")
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        awaitTag("screen_today")
+        compose.onNodeWithTag("screen_app_tour").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(1, skippedTours.get())
+            assertEquals(0, completedTours.get())
+        }
     }
 
     @Test fun automaticRestoredTourWaitsForRepositoryValidationBeforeShowing() {
@@ -258,6 +333,51 @@ class SettingsHubFlowTest {
             assertEquals(1, preparedOffers.get())
             assertEquals(1, completedTours.get())
         }
+    }
+
+    @Test fun automaticMoodHandoffSavesOneEntryVisibleInTimeline() {
+        val note = "Tour mood ${System.nanoTime()}"
+        val completedTours = AtomicInteger()
+        var persistedStep = AppTourStepId.PLAN
+        show(
+            StateRestorationTester(compose),
+            available = false,
+            automaticTourEntry = AppTourAutomaticEntry(49L, AppTourStepId.PLAN),
+            onPrepareAutomaticTourEntry = { requestId, stepId ->
+                assertEquals(49L, requestId)
+                stepId
+            },
+            onAdvanceAutomaticTour = { backwards ->
+                persistedStep = when (persistedStep) {
+                    AppTourStepId.PLAN -> if (backwards) AppTourStepId.PLAN else AppTourStepId.CAPTURE
+                    AppTourStepId.CAPTURE -> if (backwards) AppTourStepId.PLAN else AppTourStepId.REVIEW
+                    AppTourStepId.REVIEW -> if (backwards) AppTourStepId.CAPTURE else AppTourStepId.REVIEW
+                }
+                persistedStep
+            },
+            onCompleteAutomaticTour = { completedTours.incrementAndGet(); true },
+        )
+
+        awaitTag("app_tour_step_plan")
+        compose.onNodeWithTag("app_tour_continue").performClick()
+        awaitTag("app_tour_step_capture")
+        compose.onNodeWithTag("app_tour_continue").performClick()
+        awaitTag("app_tour_step_review")
+        compose.onNodeWithTag("app_tour_try_mood").performClick()
+        awaitTag("screen_mood")
+        compose.onNodeWithTag("mood_score_4").performClick()
+        compose.onNodeWithTag("mood_emotion_Happy").performScrollTo().performClick()
+        compose.onNodeWithTag("mood_more").performScrollTo().performClick()
+        compose.onNodeWithTag("mood_note").performScrollTo().performTextInput(note)
+        compose.onNodeWithTag("mood_save").performClick()
+        awaitTag("screen_today")
+        compose.onNodeWithTag("nav_timeline").performClick()
+        awaitTag("screen_timeline")
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithText(note).fetchSemanticsNodes().size == 1
+        }
+        compose.onAllNodesWithText(note).assertCountEquals(1)
+        compose.runOnIdle { assertEquals(1, completedTours.get()) }
     }
 
     @Test fun doubleTapOnAutomaticMoodActionOpensOnlyOneEditor() {
@@ -416,12 +536,13 @@ class SettingsHubFlowTest {
                 onPrepareAutomaticTourEntry = onPrepareAutomaticTourEntry,
                 onAdvanceAutomaticTour = onAdvanceAutomaticTour, onSkipAutomaticTour = onSkipAutomaticTour,
                 onCompleteAutomaticTour = onCompleteAutomaticTour,
-                appTourOverlayContent = { origin, stepId, capabilities, actions ->
-                    AppTourRoute(
+                appTourOverlayContent = { origin, stepId, capabilities, actions, anchorBounds ->
+                    AppTourOverlay(
                         origin,
                         stepId,
                         capabilities.copy(moodCapture = moodCaptureAvailable),
                         actions,
+                        anchorBounds,
                     )
                 },
             )
