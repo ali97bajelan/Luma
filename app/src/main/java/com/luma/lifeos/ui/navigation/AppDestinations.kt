@@ -3,8 +3,6 @@ package com.luma.lifeos.ui.navigation
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.luma.lifeos.R
-import com.luma.lifeos.tour.AppTourEntryOrigin
-import com.luma.lifeos.tour.AppTourStepId
 
 internal object AppRoutes {
     const val TODAY = "today"
@@ -28,8 +26,6 @@ internal object AppRoutes {
     const val APP_LOCK_RECOVERY = "app_lock_recovery"
     const val APP_TOUR = "app_tour?origin={origin}&step={step}"
 
-    fun appTour(origin: AppTourEntryOrigin, stepId: AppTourStepId): String =
-        "app_tour?origin=${origin.routeValue}&step=${stepId.storageId}"
 }
 
 internal enum class PrimaryDestination(

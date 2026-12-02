@@ -70,6 +70,8 @@ class MainActivity : ComponentActivity() {
             } else {
                 appTourLaunch.onExplicitLaunch()
             }
+        } else if (intent.isOrdinaryLauncherEntry()) {
+            appTourLaunch.onOrdinaryLauncherStart(restoredTask = true)
         }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(
@@ -146,7 +148,7 @@ class MainActivity : ComponentActivity() {
                     onAdvanceAutomaticTour = appTourLaunch::advanceAutomaticTour,
                     onSkipAutomaticTour = appTourLaunch::skipAutomaticTour,
                     onCompleteAutomaticTour = appTourLaunch::completeAutomaticTour,
-                    appTourDestinationContent = { origin, stepId, capabilities, actions ->
+                    appTourOverlayContent = { origin, stepId, capabilities, actions ->
                         AppTourRoute(origin, stepId, capabilities, actions)
                     },
                 )

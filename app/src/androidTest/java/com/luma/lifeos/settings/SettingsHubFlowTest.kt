@@ -29,6 +29,7 @@ import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flowOf
 import org.junit.*
 import org.junit.Assert.*
@@ -152,10 +153,11 @@ class SettingsHubFlowTest {
         awaitTag("screen_more")
     }
 
-    @Test fun settingsReplayTraversesLessonsAndReturnsToSettingsWithoutAutomaticWrites() {
+    @Test fun settingsReplayTraversesLessonsRestoresStepAndReturnsToSettingsWithoutAutomaticWrites() {
         val automaticCallbacks = AtomicInteger()
+        val restoration = StateRestorationTester(compose)
         show(
-            StateRestorationTester(compose),
+            restoration,
             available = false,
             onAdvanceAutomaticTour = { automaticCallbacks.incrementAndGet(); AppTourStepId.CAPTURE },
             onSkipAutomaticTour = { automaticCallbacks.incrementAndGet(); true },
@@ -165,8 +167,13 @@ class SettingsHubFlowTest {
         openSettings()
         compose.onNodeWithTag("settings_app_tour").performScrollTo().performClick()
         awaitTag("app_tour_step_plan")
+        compose.onNodeWithTag("screen_today").assertExists()
         compose.onNodeWithTag("app_tour_continue").performClick()
         awaitTag("app_tour_step_capture")
+
+        restoration.emulateSavedInstanceStateRestore()
+        awaitTag("app_tour_step_capture")
+        compose.onNodeWithTag("screen_today").assertExists()
         compose.onNodeWithTag("app_tour_continue").performClick()
         awaitTag("app_tour_step_review")
         compose.onNodeWithTag("app_tour_back").performClick()
@@ -175,8 +182,38 @@ class SettingsHubFlowTest {
         awaitTag("app_tour_step_review")
         compose.onNodeWithTag("app_tour_done").performClick()
         awaitTag("screen_settings")
+        compose.onNodeWithTag("settings_app_tour").assertHasClickAction()
 
         compose.runOnIdle { assertEquals(0, automaticCallbacks.get()) }
+    }
+
+    @Test fun automaticRestoredTourWaitsForRepositoryValidationBeforeShowing() {
+        val offer = mutableStateOf<AppTourAutomaticEntry?>(
+            AppTourAutomaticEntry(
+                46L,
+                AppTourStepId.PLAN,
+                restoreValidationPending = true,
+                holdRestoredSessionUntilConsumed = true,
+            ),
+        )
+        show(
+            StateRestorationTester(compose),
+            available = false,
+            automaticTourEntryState = offer,
+            onAutomaticTourEntryConsumed = { offer.value = null },
+            onPrepareAutomaticTourEntry = { _, stepId -> stepId },
+        )
+
+        awaitTag("screen_today")
+        compose.onNodeWithTag("app_tour_step_plan").assertDoesNotExist()
+        compose.runOnIdle {
+            offer.value = AppTourAutomaticEntry(
+                46L,
+                AppTourStepId.PLAN,
+                holdRestoredSessionUntilConsumed = true,
+            )
+        }
+        awaitTag("app_tour_step_plan")
     }
 
     @Test fun automaticTourMoodHandoffOpensOneEditorAndCancelReturnsToToday() {
@@ -293,13 +330,52 @@ class SettingsHubFlowTest {
         compose.runOnIdle { assertEquals(0, preparedOffers.get()) }
     }
 
+    @Test fun widgetLaunchInterruptsPendingAutomaticStepWithoutStaleTourOrMoodEditor() {
+        val request = WidgetLaunchRequest(UUID.randomUUID(), WidgetDestination.Today)
+        val incomingWidget = mutableStateOf<WidgetLaunchRequest?>(null)
+        val consumedWidget = AtomicInteger()
+        val transitionStarted = AtomicInteger()
+        val releaseTransition = CompletableDeferred<AppTourStepId>()
+        show(
+            StateRestorationTester(compose),
+            available = false,
+            widgetLaunchState = incomingWidget,
+            onWidgetLaunchConsumed = { consumedWidget.incrementAndGet() },
+            automaticTourEntry = AppTourAutomaticEntry(45L, AppTourStepId.PLAN),
+            onPrepareAutomaticTourEntry = { _, stepId -> stepId },
+            onAdvanceAutomaticTour = {
+                transitionStarted.incrementAndGet()
+                releaseTransition.await()
+            },
+        )
+
+        awaitTag("app_tour_step_plan")
+        compose.onNodeWithTag("app_tour_continue").performClick()
+        compose.waitUntil(5_000) { transitionStarted.get() == 1 }
+        compose.runOnIdle { incomingWidget.value = request }
+        compose.waitUntil(5_000) { consumedWidget.get() == 1 }
+        compose.onNodeWithTag("screen_app_tour").assertDoesNotExist()
+
+        releaseTransition.complete(AppTourStepId.CAPTURE)
+        compose.waitForIdle()
+        compose.onNodeWithTag("app_tour_step_capture").assertDoesNotExist()
+        compose.onNodeWithTag("screen_mood").assertDoesNotExist()
+        compose.onNodeWithTag("screen_today").assertExists()
+        compose.runOnIdle {
+            assertEquals(1, transitionStarted.get())
+            assertEquals(1, consumedWidget.get())
+        }
+    }
+
     private fun show(
         restoration: StateRestorationTester,
         available: Boolean,
         withHealth: Boolean = false,
         widgetLaunch: WidgetLaunchRequest? = null,
+        widgetLaunchState: State<WidgetLaunchRequest?>? = null,
         onWidgetLaunchConsumed: (UUID) -> Unit = {},
         automaticTourEntry: AppTourAutomaticEntry? = null,
+        automaticTourEntryState: State<AppTourAutomaticEntry?>? = null,
         onAutomaticTourEntryConsumed: (Long) -> Unit = {},
         onPrepareAutomaticTourEntry: suspend (Long, AppTourStepId) -> AppTourStepId? = { _, _ -> null },
         onAdvanceAutomaticTour: suspend (Boolean) -> AppTourStepId? = { null },
@@ -333,13 +409,14 @@ class SettingsHubFlowTest {
                 RoomMemoryRepository(db), RoomPersonRepository(db), RoomPlaceRepository(db), photos,
                 RoomTimelineRepository(db), usage = usage.takeIf { available }, backup = backup.takeIf { available },
                 reset = if (available) AppDataReset { resets++; true } else null, health = health.takeIf { withHealth },
-                habits = RoomHabitRepository(db), widgetLaunch = widgetLaunch,
-                onWidgetLaunchConsumed = onWidgetLaunchConsumed, automaticTourEntry = automaticTourEntry,
+                habits = RoomHabitRepository(db), widgetLaunch = widgetLaunchState?.value ?: widgetLaunch,
+                onWidgetLaunchConsumed = onWidgetLaunchConsumed,
+                automaticTourEntry = if (automaticTourEntryState != null) automaticTourEntryState.value else automaticTourEntry,
                 onAutomaticTourEntryConsumed = onAutomaticTourEntryConsumed,
                 onPrepareAutomaticTourEntry = onPrepareAutomaticTourEntry,
                 onAdvanceAutomaticTour = onAdvanceAutomaticTour, onSkipAutomaticTour = onSkipAutomaticTour,
                 onCompleteAutomaticTour = onCompleteAutomaticTour,
-                appTourDestinationContent = { origin, stepId, capabilities, actions ->
+                appTourOverlayContent = { origin, stepId, capabilities, actions ->
                     AppTourRoute(
                         origin,
                         stepId,

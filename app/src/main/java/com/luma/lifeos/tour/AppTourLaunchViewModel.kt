@@ -27,12 +27,21 @@ internal class AppTourLaunchViewModel(application: Application) : AndroidViewMod
     @Volatile
     private var launchGeneration = 0L
 
-    fun onOrdinaryLauncherStart() {
+    fun onOrdinaryLauncherStart(restoredTask: Boolean = false) {
         val generation = synchronized(this) {
             launchGeneration += 1L
             launchGeneration
         }
-        mutableAutomaticEntry.value = null
+        mutableAutomaticEntry.value = if (restoredTask) {
+            AppTourAutomaticEntry(
+                requestId = generation,
+                stepId = AppTourStepId.PLAN,
+                restoreValidationPending = true,
+                holdRestoredSessionUntilConsumed = true,
+            )
+        } else {
+            null
+        }
 
         viewModelScope.launch {
             val result = CompletableDeferred<AppTourLaunchDecision>()
@@ -49,10 +58,35 @@ internal class AppTourLaunchViewModel(application: Application) : AndroidViewMod
             }
 
             val decision = withTimeoutOrNull(ELIGIBILITY_DEADLINE_MILLIS) { result.await() }
-                ?: return@launch
             if (launchGeneration != generation) return@launch
-            val automatic = decision as? AppTourLaunchDecision.Automatic ?: return@launch
-            mutableAutomaticEntry.value = AppTourAutomaticEntry(generation, automatic.stepId)
+            if (decision == null) {
+                if (restoredTask) {
+                    mutableAutomaticEntry.value = AppTourAutomaticEntry(
+                        requestId = generation,
+                        stepId = AppTourStepId.PLAN,
+                        shouldPresent = false,
+                        holdRestoredSessionUntilConsumed = true,
+                    )
+                }
+                return@launch
+            }
+            val automatic = decision as? AppTourLaunchDecision.Automatic
+            if (automatic == null) {
+                if (restoredTask) {
+                    mutableAutomaticEntry.value = AppTourAutomaticEntry(
+                        requestId = generation,
+                        stepId = AppTourStepId.PLAN,
+                        shouldPresent = false,
+                        holdRestoredSessionUntilConsumed = true,
+                    )
+                }
+                return@launch
+            }
+            mutableAutomaticEntry.value = AppTourAutomaticEntry(
+                requestId = generation,
+                stepId = automatic.stepId,
+                holdRestoredSessionUntilConsumed = restoredTask,
+            )
         }
     }
 

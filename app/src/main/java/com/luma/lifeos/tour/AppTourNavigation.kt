@@ -15,6 +15,9 @@ enum class AppTourEntryOrigin(val routeValue: String) {
 data class AppTourAutomaticEntry(
     val requestId: Long,
     val stepId: AppTourStepId,
+    val shouldPresent: Boolean = true,
+    val restoreValidationPending: Boolean = false,
+    val holdRestoredSessionUntilConsumed: Boolean = false,
 )
 
 data class AppTourCapabilities(
@@ -39,7 +42,27 @@ data class AppTourRouteActions(
     val onTryMood: () -> Unit,
 )
 
-typealias AppTourDestinationContent = @Composable (
+internal const val APP_TOUR_SESSION_KEY = "app_tour_session"
+
+internal data class AppTourSession(
+    val sessionId: String,
+    val origin: AppTourEntryOrigin,
+    val stepId: AppTourStepId,
+) {
+    fun encode(): String = "$sessionId:${origin.routeValue}:${stepId.storageId}"
+
+    companion object {
+        fun decode(value: String?): AppTourSession? {
+            val parts = value?.split(':') ?: return null
+            if (parts.size != 3 || parts[0].isBlank()) return null
+            val origin = AppTourEntryOrigin.fromRouteValue(parts[1]) ?: return null
+            val stepId = AppTourStepId.fromStorageId(parts[2]) ?: return null
+            return AppTourSession(parts[0], origin, stepId)
+        }
+    }
+}
+
+typealias AppTourOverlayContent = @Composable (
     origin: AppTourEntryOrigin,
     stepId: AppTourStepId,
     capabilities: AppTourCapabilities,

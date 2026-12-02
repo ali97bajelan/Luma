@@ -90,7 +90,9 @@ import com.luma.lifeos.ui.navigation.AppRoutes
 import com.luma.lifeos.ui.navigation.PrimaryDestination
 import com.luma.lifeos.tour.AppTourAutomaticEntry
 import com.luma.lifeos.tour.AppTourCapabilities
-import com.luma.lifeos.tour.AppTourDestinationContent
+import com.luma.lifeos.tour.APP_TOUR_SESSION_KEY
+import com.luma.lifeos.tour.AppTourOverlayContent
+import com.luma.lifeos.tour.AppTourSession
 import com.luma.lifeos.tour.AppTourEntryOrigin
 import com.luma.lifeos.tour.AppTourRouteActions
 import com.luma.lifeos.tour.AppTourStepId
@@ -287,7 +289,7 @@ fun LifeOsApp(
     onAdvanceAutomaticTour: suspend (Boolean) -> AppTourStepId? = { null },
     onSkipAutomaticTour: suspend () -> Boolean = { false },
     onCompleteAutomaticTour: suspend () -> Boolean = { false },
-    appTourDestinationContent: AppTourDestinationContent? = null,
+    appTourOverlayContent: AppTourOverlayContent? = null,
 ) {
     if (usage != null) UsageForegroundRefresh(usage)
     if (health != null) com.luma.lifeos.ui.health.HealthForegroundRefresh(health)
@@ -314,11 +316,7 @@ fun LifeOsApp(
         moodDraftStore ?: FileMoodDraftStore(applicationContext)
     }
     val navController = rememberNavController()
-    fun leaveTourForIncomingLaunch() {
-        if (navController.currentBackStackEntry?.destination?.route == AppRoutes.APP_TOUR) {
-            navController.popBackStack()
-        }
-    }
+    val tourTransitionScope = rememberCoroutineScope()
     val focusViewModel = if (focusRuntime == null) null else {
         val focusFactory = remember(focusRuntime, focusRepository, todos, focusProductRepository) {
             viewModelFactory {
@@ -341,11 +339,32 @@ fun LifeOsApp(
     var focusNavigationGuard by rememberSaveable { mutableStateOf(FocusNavigationGuard()) }
     fun isFocusGuarded(): Boolean = focusNavigationGuard.isGuarded(focusState.runtime)
     val backStackEntry by navController.currentBackStackEntryAsState()
+    val tourSessionFlow = remember(backStackEntry) {
+        backStackEntry?.savedStateHandle?.getStateFlow<String?>(APP_TOUR_SESSION_KEY, null)
+    }
+    val activeTourSession = AppTourSession.decode(tourSessionFlow?.collectAsStateWithLifecycle()?.value)
+    val tourTransitionBusy = remember(backStackEntry) { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val entrySavedMessage = stringResource(R.string.entry_saved_feedback)
     val memorySavedMessage = stringResource(R.string.memory_library_saved)
     val memorySavedViewLabel = stringResource(R.string.memory_library_view)
     val primaryScreen = PrimaryDestination.entries.any { it.route == backStackEntry?.destination?.route }
+
+    fun cancelActiveTourForInterruption() {
+        val owner = navController.currentBackStackEntry ?: return
+        val session = AppTourSession.decode(owner.savedStateHandle.get<String>(APP_TOUR_SESSION_KEY)) ?: return
+        owner.savedStateHandle[APP_TOUR_SESSION_KEY] = null
+        tourTransitionBusy.value = false
+        if (session.origin == AppTourEntryOrigin.SETTINGS &&
+            owner.destination.route == AppRoutes.TODAY &&
+            navController.currentBackStackEntry?.id == owner.id
+        ) {
+            if (!navController.popBackStack()) {
+                navController.navigate(AppRoutes.SETTINGS) { launchSingleTop = true }
+            }
+        }
+    }
+
     fun editEvent(record: LifeEventRecord) {
         if (!record.canEditContent) return
         navController.navigate(when (record.event.type) {
@@ -665,7 +684,7 @@ fun LifeOsApp(
     }
     LaunchedEffect(widgetAction?.widgetId, widgetAction?.token, lockSnapshot.loadStatus, lockSnapshot.policy?.generation) {
         val request = widgetAction ?: return@LaunchedEffect
-        leaveTourForIncomingLaunch()
+        cancelActiveTourForInterruption()
         if (appLockCoordinator != null && lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
         if (lockSnapshot.loadStatus == LockLoadStatus.ERROR) {
             widgetActionError = true
@@ -731,7 +750,7 @@ fun LifeOsApp(
     LaunchedEffect(reminderAction?.kind, reminderAction?.id, reminderAction?.action, reminderAction?.token,
         lockSnapshot.loadStatus, lockSnapshot.policy?.generation) {
         val request = reminderAction ?: return@LaunchedEffect
-        leaveTourForIncomingLaunch()
+        cancelActiveTourForInterruption()
         if (appLockCoordinator != null && lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
         if (lockSnapshot.loadStatus == LockLoadStatus.ERROR) {
             widgetActionError = true
@@ -781,8 +800,30 @@ fun LifeOsApp(
             (focusState.runtime.loadFailed && !focusState.runtime.emergencyExitConfirmed) ||
             focusState.runtime.recoveryRequired || focusState.runtime.navigationGuarded
         )
+    val latestTourInterrupted = rememberUpdatedState(
+        appLockUnlockVisible ||
+            (appLockGateVisible && !lockPolicyInitializing) ||
+            focusState.runtime.recoveryRequired ||
+            focusState.runtime.navigationGuarded ||
+            (focusState.runtime.loadFailed && !focusState.runtime.emergencyExitConfirmed) ||
+            isFocusGuarded() ||
+            focusNavigationGuard.pendingDestination != null ||
+            appLockCoordinator?.pendingBrowseRequest() != null ||
+            capturing || widgetQuickCapture || pendingCaptureResume != null ||
+            pendingWidgetLaunchForUnlock != null || pendingReminderLaunchForUnlock != null ||
+            pendingWidgetAction != null || pendingReminderAction != null ||
+            focusInvitationOpenToHandle != null || widgetActionError ||
+            widgetLaunch != null || widgetAction != null ||
+            reminderLaunch != null || reminderAction != null || focusInvitationLaunch != null,
+    )
+    LaunchedEffect(backStackEntry?.id, activeTourSession?.sessionId, latestTourInterrupted.value) {
+        if (activeTourSession != null && latestTourInterrupted.value) {
+            cancelActiveTourForInterruption()
+        }
+    }
     LaunchedEffect(focusRuntime, focusState.runtime.navigationGuarded, focusState.runtime.initialized) {
         if (focusRuntime != null && focusState.runtime.navigationGuarded) {
+            cancelActiveTourForInterruption()
             navController.currentBackStackEntryFlow.first()
             if (navController.currentDestination?.route != AppRoutes.FOCUS) {
                 navController.navigate(AppRoutes.FOCUS) { launchSingleTop = true }
@@ -826,6 +867,7 @@ fun LifeOsApp(
         initialKind: RestrictedCaptureKind? = null,
         initialDate: LocalDate? = null,
     ) {
+        cancelActiveTourForInterruption()
         capturing = false
         widgetQuickCapture = false
         calendarCaptureDueDate = null
@@ -841,6 +883,7 @@ fun LifeOsApp(
         }
     }
     fun openCapture(route: String, date: LocalDate?) {
+        cancelActiveTourForInterruption()
         val targetRoute = if (route == "journal") "memory" else route
         val captureKind = if (route == "journal" || route == "memory") {
             RestrictedCaptureKind.MEMORY
@@ -855,6 +898,139 @@ fun LifeOsApp(
         val target = date?.let { captureInitialTimeMillis(it, currentDay.zone) }
         navController.navigate(if (target == null) targetRoute else "$targetRoute?initialTime=$target")
     }
+    fun isTourSessionCurrent(owner: NavBackStackEntry, session: AppTourSession): Boolean {
+        val current = navController.currentBackStackEntry ?: return false
+        val saved = AppTourSession.decode(owner.savedStateHandle.get<String>(APP_TOUR_SESSION_KEY))
+        return current.id == owner.id &&
+            current.destination.route == AppRoutes.TODAY &&
+            saved == session &&
+            !latestTourInterrupted.value
+    }
+
+    fun startSettingsReplay() {
+        if (appTourOverlayContent == null) return
+        navController.navigate(AppRoutes.TODAY)
+        val owner = navController.currentBackStackEntry ?: return
+        if (owner.destination.route != AppRoutes.TODAY) return
+        owner.savedStateHandle[APP_TOUR_SESSION_KEY] = AppTourSession(
+            sessionId = UUID.randomUUID().toString(),
+            origin = AppTourEntryOrigin.SETTINGS,
+            stepId = AppTourStepId.PLAN,
+        ).encode()
+    }
+
+    fun dismissTourSession(owner: NavBackStackEntry, session: AppTourSession) {
+        if (!isTourSessionCurrent(owner, session)) return
+        owner.savedStateHandle[APP_TOUR_SESSION_KEY] = null
+        tourTransitionBusy.value = false
+        if (session.origin == AppTourEntryOrigin.SETTINGS) {
+            if (!navController.popBackStack()) {
+                navController.navigate(AppRoutes.SETTINGS) { launchSingleTop = true }
+            }
+        }
+    }
+
+    fun transitionTourStep(session: AppTourSession, backwards: Boolean) {
+        val owner = navController.currentBackStackEntry ?: return
+        if (tourTransitionBusy.value || !isTourSessionCurrent(owner, session)) return
+        val nextStep = (if (backwards) session.stepId.previous() else session.stepId.next()) ?: return
+        if (session.origin == AppTourEntryOrigin.SETTINGS) {
+            owner.savedStateHandle[APP_TOUR_SESSION_KEY] = session.copy(stepId = nextStep).encode()
+            return
+        }
+        tourTransitionBusy.value = true
+        tourTransitionScope.launch {
+            try {
+                val savedStep = onAdvanceAutomaticTour(backwards)
+                if (savedStep == nextStep && isTourSessionCurrent(owner, session)) {
+                    owner.savedStateHandle[APP_TOUR_SESSION_KEY] = session.copy(stepId = nextStep).encode()
+                }
+            } catch (failure: Exception) {
+                if (failure is CancellationException) throw failure
+            } finally {
+                tourTransitionBusy.value = false
+            }
+        }
+    }
+
+    fun closeTourSession(session: AppTourSession) {
+        val owner = navController.currentBackStackEntry ?: return
+        if (tourTransitionBusy.value || !isTourSessionCurrent(owner, session)) return
+        if (session.origin == AppTourEntryOrigin.SETTINGS) {
+            dismissTourSession(owner, session)
+            return
+        }
+        tourTransitionBusy.value = true
+        tourTransitionScope.launch {
+            var skipped = false
+            try {
+                skipped = onSkipAutomaticTour()
+            } catch (failure: Exception) {
+                if (failure is CancellationException) throw failure
+            } finally {
+                if (skipped && isTourSessionCurrent(owner, session)) {
+                    dismissTourSession(owner, session)
+                } else if (AppTourSession.decode(
+                        owner.savedStateHandle.get<String>(APP_TOUR_SESSION_KEY),
+                    ) == session
+                ) {
+                    tourTransitionBusy.value = false
+                }
+            }
+        }
+    }
+
+    fun finishTourSession(session: AppTourSession, openMood: Boolean) {
+        if (session.origin != AppTourEntryOrigin.AUTOMATIC) {
+            closeTourSession(session)
+            return
+        }
+        val owner = navController.currentBackStackEntry ?: return
+        if (tourTransitionBusy.value || !isTourSessionCurrent(owner, session)) return
+        tourTransitionBusy.value = true
+        tourTransitionScope.launch {
+            var completed = false
+            try {
+                completed = onCompleteAutomaticTour()
+                val canOpenMood = completed && openMood && isTourSessionCurrent(owner, session)
+                if (completed && isTourSessionCurrent(owner, session)) {
+                    owner.savedStateHandle[APP_TOUR_SESSION_KEY] = null
+                    tourTransitionBusy.value = false
+                    if (canOpenMood && !latestTourInterrupted.value) {
+                        tourTransitionBusy.value = false
+                        openCapture("mood", null)
+                    }
+                }
+            } catch (failure: Exception) {
+                if (failure is CancellationException) throw failure
+            } finally {
+                if (AppTourSession.decode(
+                        owner.savedStateHandle.get<String>(APP_TOUR_SESSION_KEY),
+                    ) == session
+                ) {
+                    tourTransitionBusy.value = false
+                }
+            }
+        }
+    }
+
+    fun renderTourActions(session: AppTourSession): AppTourRouteActions {
+        val close = { closeTourSession(session) }
+        return AppTourRouteActions(
+            busy = tourTransitionBusy.value,
+            onContinue = { transitionTourStep(session, backwards = false) },
+            onBack = {
+                if (session.stepId.previous() == null) closeTourSession(session)
+                else transitionTourStep(session, backwards = true)
+            },
+            onSkip = close,
+            onClose = close,
+            onDone = close,
+            onGoToday = { finishTourSession(session, openMood = false) },
+            onTryMood = { finishTourSession(session, openMood = true) },
+        )
+    }
+
     fun openMemoryLibrary() {
         capturing = false
         widgetQuickCapture = false
@@ -1021,6 +1197,7 @@ fun LifeOsApp(
                 PrimaryNavigationBar(
                     selectedRoute = currentRoute,
                     onNavigate = { route ->
+                        cancelActiveTourForInterruption()
                         if (isFocusGuarded()) {
                             focusNavigationGuard = focusNavigationGuard.intercept(
                                 focusState.runtime,
@@ -1056,128 +1233,18 @@ fun LifeOsApp(
             startDestination = PrimaryDestination.TODAY.route,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
-            appTourDestinationContent?.let { renderTour ->
-                composable(
-                    route = AppRoutes.APP_TOUR,
-                    arguments = listOf(
-                        navArgument("origin") { type = NavType.StringType },
-                        navArgument("step") { type = NavType.StringType },
-                    ),
-                ) { entry ->
-                    val origin = AppTourEntryOrigin.fromRouteValue(entry.arguments?.getString("origin"))
-                    val stepId = entry.arguments?.getString("step")
-                        ?.let(AppTourStepId::fromStorageId)
-                    if (origin != null && stepId != null) {
-                        val tourScope = rememberCoroutineScope()
-                        var tourBusy by remember(entry, stepId) { mutableStateOf(false) }
-                        val capabilities = remember(todos, focusRuntime, calendar, reviews) {
-                            AppTourCapabilities(
-                                tasks = todos != null,
-                                habits = true,
-                                focus = focusRuntime != null,
-                                calendar = calendar != null && todos != null,
-                                moodCapture = true,
-                                memoryCapture = true,
-                                quickCapture = true,
-                                weeklyReview = reviews != null,
-                            )
-                        }
-
-                        fun navigateToToday() {
-                            if (!navController.popBackStack(AppRoutes.TODAY, inclusive = false)) {
-                                navController.navigate(AppRoutes.TODAY) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        inclusive = false
-                                    }
-                                    launchSingleTop = true
-                                }
-                            }
-                        }
-
-                        fun navigateToStep(nextStep: AppTourStepId, backwards: Boolean) {
-                            if (tourBusy) return
-                            tourBusy = true
-                            if (origin == AppTourEntryOrigin.AUTOMATIC) {
-                                tourScope.launch {
-                                    val savedStep = onAdvanceAutomaticTour(backwards)
-                                    if (savedStep == nextStep) {
-                                        navController.navigate(AppRoutes.appTour(origin, nextStep)) {
-                                            launchSingleTop = true
-                                        }
-                                    } else {
-                                        tourBusy = false
-                                    }
-                                }
-                            } else {
-                                navController.navigate(AppRoutes.appTour(origin, nextStep)) {
-                                    launchSingleTop = true
-                                }
-                            }
-                        }
-
-                        fun closeTour() {
-                            if (origin == AppTourEntryOrigin.SETTINGS) {
-                                if (!navController.popBackStack()) {
-                                    navController.navigate(AppRoutes.SETTINGS) { launchSingleTop = true }
-                                }
-                                return
-                            }
-                            if (tourBusy) return
-                            tourBusy = true
-                            tourScope.launch {
-                                if (onSkipAutomaticTour()) {
-                                    navigateToToday()
-                                } else {
-                                    tourBusy = false
-                                }
-                            }
-                        }
-
-                        fun finishAutomaticTour(openMood: Boolean) {
-                            if (origin != AppTourEntryOrigin.AUTOMATIC) {
-                                closeTour()
-                                return
-                            }
-                            if (tourBusy) return
-                            tourBusy = true
-                            tourScope.launch {
-                                if (onCompleteAutomaticTour()) {
-                                    navigateToToday()
-                                    if (openMood) openCapture("mood", null)
-                                } else {
-                                    tourBusy = false
-                                }
-                            }
-                        }
-
-                        val closeAction = ::closeTour
-                        val tryMoodAction: () -> Unit = { finishAutomaticTour(openMood = true) }
-                        renderTour(
-                            origin,
-                            stepId,
-                            capabilities,
-                            AppTourRouteActions(
-                                busy = tourBusy,
-                                onContinue = {
-                                    stepId.next()?.let { navigateToStep(it, backwards = false) }
-                                },
-                                onBack = {
-                                    val previous = stepId.previous()
-                                    if (previous == null) closeTour()
-                                    else navigateToStep(previous, backwards = true)
-                                },
-                                onSkip = ::closeTour,
-                                onClose = closeAction,
-                                onDone = ::closeTour,
-                                onGoToday = { finishAutomaticTour(openMood = false) },
-                                onTryMood = tryMoodAction,
-                            ),
-                        )
-                    } else {
-                        LaunchedEffect(entry) {
-                            if (!navController.popBackStack()) {
-                                navController.navigate(AppRoutes.TODAY) { launchSingleTop = true }
-                            }
+            composable(
+                route = AppRoutes.APP_TOUR,
+                arguments = listOf(
+                    navArgument("origin") { type = NavType.StringType },
+                    navArgument("step") { type = NavType.StringType },
+                ),
+            ) { entry ->
+                LaunchedEffect(entry) {
+                    if (!navController.popBackStack()) {
+                        navController.navigate(AppRoutes.TODAY) {
+                            popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                            launchSingleTop = true
                         }
                     }
                 }
@@ -1652,13 +1719,7 @@ fun LifeOsApp(
                     onFocus = { navController.navigate("settings_focus") },
                     appLockAvailable = lockCredentialService != null && appLockCoordinator != null,
                     onAppLock = { navController.navigate(AppRoutes.APP_LOCK_SETTINGS) { launchSingleTop = true } },
-                    onAppTour = {
-                        navController.navigate(
-                            AppRoutes.appTour(AppTourEntryOrigin.SETTINGS, AppTourStepId.PLAN),
-                        ) {
-                            launchSingleTop = true
-                        }
-                    },
+                    onAppTour = { startSettingsReplay() },
                 )
             }
             if (focusRuntime != null) composable("settings_focus") {
@@ -1979,7 +2040,7 @@ fun LifeOsApp(
             focusState.runtime.loadFailed, focusState.runtime.navigationGuarded,
             lockSnapshot.loadStatus, lockSnapshot.policy?.generation, lockSnapshot.grant) {
             val request = widgetLaunch ?: return@LaunchedEffect
-            leaveTourForIncomingLaunch()
+            cancelActiveTourForInterruption()
             if (focusRuntime != null && (focusState.runtime.loading ||
                     (focusState.runtime.loadFailed && !focusState.runtime.emergencyExitConfirmed))) return@LaunchedEffect
             if (appLockCoordinator != null && lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
@@ -2028,7 +2089,7 @@ fun LifeOsApp(
             focusState.runtime.loadFailed, focusState.runtime.navigationGuarded,
             lockSnapshot.loadStatus, lockSnapshot.policy?.generation, lockSnapshot.grant) {
             val request = reminderLaunch ?: return@LaunchedEffect
-            leaveTourForIncomingLaunch()
+            cancelActiveTourForInterruption()
             if (focusRuntime != null && (focusState.runtime.loading ||
                     (focusState.runtime.loadFailed && !focusState.runtime.emergencyExitConfirmed))) return@LaunchedEffect
             if (appLockCoordinator != null && lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
@@ -2084,7 +2145,7 @@ fun LifeOsApp(
             lockSnapshot.loadStatus,
         ) {
             val request = focusInvitationLaunch ?: return@LaunchedEffect
-            leaveTourForIncomingLaunch()
+            cancelActiveTourForInterruption()
             if (focusRuntime != null && (focusState.runtime.loading ||
                     (focusState.runtime.loadFailed && !focusState.runtime.emergencyExitConfirmed))) return@LaunchedEffect
             if (appLockCoordinator != null && lockSnapshot.loadStatus == LockLoadStatus.UNKNOWN) return@LaunchedEffect
@@ -2106,7 +2167,7 @@ fun LifeOsApp(
             focusInvitationLaunch != null || pendingWidgetAction != null ||
             pendingReminderAction != null || focusInvitationOpenToHandle != null
         val automaticTourLaunchReadiness = when {
-            currentRoute == null -> AppTourLaunchReadiness.Waiting
+            currentRoute == null || currentRoute == AppRoutes.APP_TOUR -> AppTourLaunchReadiness.Waiting
             currentRoute != AppRoutes.TODAY || explicitLaunchPending ||
                 appLockUnlockVisible || focusNavigationGuard.pendingDestination != null ||
                 appLockCoordinator?.pendingBrowseRequest() != null ||
@@ -2123,9 +2184,31 @@ fun LifeOsApp(
         }
         val latestAutomaticTourLaunchReadiness =
             rememberUpdatedState(automaticTourLaunchReadiness)
-        LaunchedEffect(automaticTourEntry?.requestId, appTourDestinationContent) {
+        LaunchedEffect(
+            automaticTourEntry?.requestId,
+            automaticTourEntry?.shouldPresent,
+            automaticTourEntry?.restoreValidationPending,
+            appTourOverlayContent,
+        ) {
             val offer = automaticTourEntry ?: return@LaunchedEffect
-            if (appTourDestinationContent == null) return@LaunchedEffect
+            if (appTourOverlayContent == null || offer.restoreValidationPending) return@LaunchedEffect
+            if (!offer.shouldPresent) {
+                val current = navController.currentBackStackEntry
+                val owner = when (current?.destination?.route) {
+                    AppRoutes.TODAY -> current
+                    AppRoutes.APP_TOUR -> navController.previousBackStackEntry
+                    else -> null
+                }
+                val restoredSession =
+                    AppTourSession.decode(owner?.savedStateHandle?.get<String>(APP_TOUR_SESSION_KEY))
+                if (owner?.destination?.route == AppRoutes.TODAY &&
+                    restoredSession?.origin == AppTourEntryOrigin.AUTOMATIC
+                ) {
+                    owner.savedStateHandle[APP_TOUR_SESSION_KEY] = null
+                }
+                onAutomaticTourEntryConsumed(offer.requestId)
+                return@LaunchedEffect
+            }
             val readiness = withTimeoutOrNull(APP_TOUR_GATE_TIMEOUT_MILLIS) {
                 snapshotFlow { latestAutomaticTourLaunchReadiness.value }
                     .first { it != AppTourLaunchReadiness.Waiting }
@@ -2134,30 +2217,73 @@ fun LifeOsApp(
                 onAutomaticTourEntryConsumed(offer.requestId)
                 return@LaunchedEffect
             }
-            if (navController.currentBackStackEntry?.destination?.route != AppRoutes.TODAY) {
+            val owner = navController.currentBackStackEntry
+            if (owner?.destination?.route != AppRoutes.TODAY) {
+                onAutomaticTourEntryConsumed(offer.requestId)
+                return@LaunchedEffect
+            }
+            val existingSession =
+                AppTourSession.decode(owner.savedStateHandle.get<String>(APP_TOUR_SESSION_KEY))
+            if (existingSession?.origin == AppTourEntryOrigin.SETTINGS) {
                 onAutomaticTourEntryConsumed(offer.requestId)
                 return@LaunchedEffect
             }
             val stepId = onPrepareAutomaticTourEntry(offer.requestId, offer.stepId)
             if (stepId == null) {
+                if (existingSession?.origin == AppTourEntryOrigin.AUTOMATIC) {
+                    owner.savedStateHandle[APP_TOUR_SESSION_KEY] = null
+                }
                 onAutomaticTourEntryConsumed(offer.requestId)
                 return@LaunchedEffect
             }
             if (latestAutomaticTourLaunchReadiness.value != AppTourLaunchReadiness.Ready ||
-                navController.currentBackStackEntry?.destination?.route != AppRoutes.TODAY
+                latestTourInterrupted.value ||
+                navController.currentBackStackEntry?.id != owner.id ||
+                owner.destination.route != AppRoutes.TODAY
             ) {
                 onAutomaticTourEntryConsumed(offer.requestId)
                 return@LaunchedEffect
             }
-            navController.navigate(
-                AppRoutes.appTour(AppTourEntryOrigin.AUTOMATIC, stepId),
+            owner.savedStateHandle[APP_TOUR_SESSION_KEY] = if (
+                existingSession?.origin == AppTourEntryOrigin.AUTOMATIC
             ) {
-                launchSingleTop = true
+                existingSession.copy(stepId = stepId).encode()
+            } else {
+                AppTourSession(
+                    sessionId = UUID.randomUUID().toString(),
+                    origin = AppTourEntryOrigin.AUTOMATIC,
+                    stepId = stepId,
+                ).encode()
             }
             onAutomaticTourEntryConsumed(offer.requestId)
         }
         TodoActionFeedbackHost(backStackEntry, todos, snackbarHostState, todoRestoreGeneration)
         BackupDepartureFeedbackHost(backStackEntry, snackbarHostState, BackupDepartureSession.id)
+    }
+    if (activeTourSession != null &&
+        !(activeTourSession.origin == AppTourEntryOrigin.AUTOMATIC &&
+            automaticTourEntry?.holdRestoredSessionUntilConsumed == true) &&
+        backStackEntry?.destination?.route == AppRoutes.TODAY &&
+        appTourOverlayContent != null
+    ) {
+        val capabilities = remember(todos, focusRuntime, calendar, reviews) {
+            AppTourCapabilities(
+                tasks = todos != null,
+                habits = true,
+                focus = focusRuntime != null,
+                calendar = calendar != null && todos != null,
+                moodCapture = true,
+                memoryCapture = true,
+                quickCapture = true,
+                weeklyReview = reviews != null,
+            )
+        }
+        appTourOverlayContent(
+            activeTourSession.origin,
+            activeTourSession.stepId,
+            capabilities,
+            renderTourActions(activeTourSession),
+        )
     }
     val captureRecordDate = if (calendarCaptureDueDate != null) {
         LocalDate.parse(calendarCaptureDueDate).takeIf { it != currentDay.date }
@@ -2412,7 +2538,10 @@ fun LifeOsApp(
                 ) showAppLockUnlock()
             },
             onAddNewEntry = { openRestrictedCapture() },
-            onAppLockSettings = { navController.navigate(AppRoutes.APP_LOCK_SETTINGS) { launchSingleTop = true } },
+            onAppLockSettings = {
+                cancelActiveTourForInterruption()
+                navController.navigate(AppRoutes.APP_LOCK_SETTINGS) { launchSingleTop = true }
+            },
             onRequestFocusEmergencyExit = { focusViewModel?.requestEmergencyExit() },
             onConfirmFocusEmergencyExit = {
                 focusViewModel?.confirmEmergencyExit()
