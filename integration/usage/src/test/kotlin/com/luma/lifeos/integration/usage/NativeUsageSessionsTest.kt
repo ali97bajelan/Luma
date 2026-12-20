@@ -9,9 +9,9 @@ class NativeUsageSessionsTest {
     private val range = TimeRange(Instant.ofEpochMilli(1000), Instant.ofEpochMilli(20_000))
     private fun event(time: Long, kind: NativeUsageEventKind, pkg: String? = "a", activity: String? = "Main") =
         NativeUsageEvent(time, kind, pkg, activity)
-    @Test fun repeatedVisitsAndDuplicateResumesKeepOpeningTimes() {
+    @Test fun repeatedVisitsKeepOpeningTimes() {
         val sessions = reconstructUsageSessions(listOf(event(2000, NativeUsageEventKind.RESUME),
-            event(2000, NativeUsageEventKind.RESUME), event(5000, NativeUsageEventKind.PAUSE),
+            event(5000, NativeUsageEventKind.PAUSE),
             event(7000, NativeUsageEventKind.RESUME), event(9000, NativeUsageEventKind.PAUSE)), range)
         assertEquals(listOf(2000L, 7000L), sessions.map { it.start.toEpochMilli() })
         assertEquals(listOf(3000L, 2000L), sessions.map { it.durationMillis })
@@ -52,7 +52,7 @@ class NativeUsageSessionsTest {
     }
     @Test fun twoForegroundInstancesOfTheSameClassCountUntilTheLastPause() {
         val sessions = reconstructUsageSessions(listOf(event(2000, NativeUsageEventKind.RESUME),
-            event(2500, NativeUsageEventKind.RESUME), event(3000, NativeUsageEventKind.PAUSE),
+            event(2000, NativeUsageEventKind.RESUME), event(3000, NativeUsageEventKind.PAUSE),
             event(5000, NativeUsageEventKind.PAUSE)), range)
         assertEquals(3000L, sessions.single().durationMillis)
     }

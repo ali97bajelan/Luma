@@ -63,6 +63,15 @@ class AndroidUsageSourceTest {
         native.granted = false
         assertTrue(runCatching { source.querySessions(range) }.exceptionOrNull() is UsageAccessException)
     }
+    @Test fun sessionOpenBeforeRangeIsClippedToBoundary() = runBlocking {
+        val native = Platform().apply {
+            events = listOf(NativeUsageEvent(5_000, NativeUsageEventKind.RESUME, "app", "Main"),
+                NativeUsageEvent(15_000, NativeUsageEventKind.PAUSE, "app", "Main"))
+        }
+        val session = AndroidUsageSource(native).querySessions(range)!!.sessions.single()
+        assertEquals(range.start, session.start)
+        assertEquals(5_000L, session.durationMillis)
+    }
     private class Platform : UsagePlatform {
         var available = true; var unlocked = true; var granted = true; var reads = 0
         var rows: List<NativeUsageRow>? = emptyList(); var requested: TimeRange? = null

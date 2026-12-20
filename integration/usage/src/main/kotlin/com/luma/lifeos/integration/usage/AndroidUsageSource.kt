@@ -3,6 +3,7 @@ package com.luma.lifeos.integration.usage
 import android.content.Context
 import com.luma.lifeos.domain.time.TimeRange
 import com.luma.lifeos.domain.usage.*
+import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -47,18 +48,27 @@ class AndroidUsageSource(private val platform: UsagePlatform) : UsageSource {
     override suspend fun querySessions(range: TimeRange): UsageSessionBatch? = withContext(Dispatchers.IO) {
         val permission = access()
         if (permission != UsageAccess.GRANTED) throw UsageAccessException(permission)
-        val events = try { platform.events(range) }
+        // Look back for sessions already active at the requested boundary. Event history
+        // can be incomplete, so only carry forward openings actually observed.
+        val eventRange = TimeRange(range.start.minus(Duration.ofDays(7)), range.endExclusive)
+        val events = try { platform.events(eventRange) }
             catch (_: SecurityException) { throw UsageAccessException(UsageAccess.REQUIRED) }
             ?: if (!platform.unlocked()) throw UsageAccessException(UsageAccess.LOCKED) else return@withContext null
         check(events.size <= 200_000) { "Usage event response is too large" }
         val labels = mutableMapOf<String, String?>()
-        val sessions = reconstructUsageSessions(events, range).map { session ->
-            val label = labels.getOrPut(session.packageName) {
-                try { platform.label(session.packageName)?.trim()?.take(200)?.takeIf { it.isNotEmpty() } }
-                catch (failure: Exception) { if (failure is CancellationException) throw failure; null }
+        val sessions = reconstructUsageSessions(events, eventRange)
+            .filter { it.end > range.start }
+            .map { session ->
+                val start = maxOf(session.start, range.start)
+                session.copy(start = start, openedAt = start)
             }
-            session.copy(appLabel = label)
-        }
+            .map { session ->
+                val label = labels.getOrPut(session.packageName) {
+                    try { platform.label(session.packageName)?.trim()?.take(200)?.takeIf { it.isNotEmpty() } }
+                    catch (failure: Exception) { if (failure is CancellationException) throw failure; null }
+                }
+                session.copy(appLabel = label)
+            }
         // Android does not expose a retention boundary or guarantee complete event history.
         UsageSessionBatch(range, sessions, UsageHistory.PARTIAL)
     }

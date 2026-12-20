@@ -20,7 +20,7 @@ fun reconstructUsageSessions(events: List<NativeUsageEvent>, range: TimeRange): 
     // Preserve native equal-time order. Activity handoffs can be continuous, while a
     // pause/reopen of the same class is a separate visit even at the same millisecond.
     // The public API has no activity instance ID: count same-class overlapping resumes.
-    events.filter { Instant.ofEpochMilli(it.timeMillis) in range }.distinct().sortedBy { it.timeMillis }
+    events.filter { Instant.ofEpochMilli(it.timeMillis) in range }.sortedBy { it.timeMillis }
         .groupBy { it.timeMillis }.forEach { (timeMillis, group) ->
             val time = Instant.ofEpochMilli(timeMillis)
             group.forEach { event ->
