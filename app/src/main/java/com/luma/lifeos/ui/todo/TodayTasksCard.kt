@@ -1,5 +1,6 @@
 package com.luma.lifeos.ui.todo
 
+import com.luma.lifeos.ui.common.LumaCountBadge
 import com.luma.lifeos.ui.common.LumaUi
 import com.luma.lifeos.ui.common.LumaButton
 import com.luma.lifeos.ui.common.TodoImportancePresentation
@@ -9,16 +10,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.luma.lifeos.ui.common.LumaTextButton
 import androidx.compose.runtime.Composable
@@ -35,7 +33,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -66,6 +63,13 @@ fun TodayTasksCard(
     onRetryTask: (UUID) -> Unit,
     onDismissTaskError: (UUID) -> Unit,
 ) {
+    val total = (state as? TodayTasksState.Data)?.total ?: 0
+    val formattedTotal = NumberFormat.getIntegerInstance().format(total)
+    val countDescription = if (total > 0) {
+        pluralStringResource(R.plurals.todo_today_count, total, formattedTotal)
+    } else {
+        null
+    }
     LumaSectionSurface(modifier = Modifier.testTag("today_tasks_card")) {
         LumaSectionHeader(
             title = stringResource(R.string.todo_list_title),
@@ -73,6 +77,17 @@ fun TodayTasksCard(
             actionLabel = stringResource(R.string.todo_today_view_all),
             onAction = onAllTasks,
             actionModifier = Modifier.heightIn(min = LumaUi.MinTouchTargetHeight).testTag("today_tasks_all"),
+            actionTrailing = if (total > 0) {
+                {
+                    LumaCountBadge(
+                        text = formattedTotal,
+                        modifier = Modifier.testTag("today_tasks_total_badge"),
+                        textModifier = Modifier.semantics {
+                            countDescription?.let { contentDescription = it }
+                        }.testTag("today_tasks_count"),
+                    )
+                }
+            } else null,
         )
         when (state) {
             TodayTasksState.Loading -> Row(
@@ -93,12 +108,6 @@ fun TodayTasksCard(
                 }
             }
             is TodayTasksState.Data -> {
-                val formattedTotal = NumberFormat.getIntegerInstance().format(state.total)
-                val countDescription = if (state.total > 0) {
-                    pluralStringResource(R.plurals.todo_today_count, state.total, formattedTotal)
-                } else {
-                    null
-                }
                 if (state.total == 0 && state.tasks.isEmpty()) {
                     Text(stringResource(R.string.todo_today_empty), modifier = Modifier.testTag("today_tasks_empty"))
                 } else if (state.tasks.isNotEmpty() || state.total > 0) {
@@ -128,41 +137,13 @@ fun TodayTasksCard(
                                 modifier = Modifier.semantics { heading() }
                                     .testTag("today_tasks_group_${bucket.name.lowercase()}"),
                             )
-                            if (state.total > 0) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    contentColor = MaterialTheme.colorScheme.tertiary,
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        1.dp,
-                                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.32f),
-                                    ),
-                                    modifier = Modifier.testTag(
-                                        if (state.total > 2) "today_tasks_scroll_hint" else "today_tasks_total_badge",
-                                    ),
-                                ) {
-                                    Text(
-                                        text = if (state.total > 2) {
-                                            stringResource(R.string.todo_today_scroll_for_more, formattedTotal)
-                                        } else {
-                                            formattedTotal
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        modifier = if (state.total <= 2) {
-                                            Modifier.clearAndSetSemantics {
-                                                countDescription?.let { contentDescription = it }
-                                            }.testTag("today_tasks_count").padding(
-                                                horizontal = LumaUi.ContentGap,
-                                                vertical = LumaUi.RelatedGap,
-                                            )
-                                        } else {
-                                            Modifier.testTag("today_tasks_count").padding(
-                                                horizontal = LumaUi.ContentGap,
-                                                vertical = LumaUi.RelatedGap,
-                                            )
-                                        },
-                                    )
-                                }
+                            if (state.total > 2) {
+                                Text(
+                                    text = stringResource(R.string.todo_today_scroll_for_more, formattedTotal),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.testTag("today_tasks_scroll_hint"),
+                                )
                             }
                         }
                     }

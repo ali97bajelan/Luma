@@ -1,5 +1,6 @@
 package com.luma.lifeos.ui.habits
 
+import com.luma.lifeos.ui.common.LumaCountBadge
 import com.luma.lifeos.ui.common.LumaUi
 import com.luma.lifeos.ui.common.LumaButton
 
@@ -52,11 +53,7 @@ fun TodayHabitsCard(
     val showScheduledCount = !state.loading && state.loadedDate == shownDate &&
         state.error != HabitUiError.LOAD && scheduled.isNotEmpty()
     val scheduledCount = NumberFormat.getIntegerInstance().format(scheduled.size)
-    val viewAllText = if (showScheduledCount) {
-        stringResource(R.string.habit_view_all_count, scheduledCount)
-    } else {
-        stringResource(R.string.habit_view_all)
-    }
+    val viewAllText = stringResource(R.string.habit_view_all)
     val viewAllDescription = if (showScheduledCount) {
         stringResource(R.string.habit_view_all_scheduled_accessibility, scheduledCount,
             localizedDate(shownDate, FormatStyle.FULL))
@@ -71,6 +68,15 @@ fun TodayHabitsCard(
             actionModifier = Modifier.heightIn(min = 48.dp).testTag("habits_view_all").semantics {
                 viewAllDescription?.let { contentDescription = it }
             },
+            actionTrailing = if (showScheduledCount) {
+                {
+                    LumaCountBadge(
+                        text = scheduledCount,
+                        modifier = Modifier.testTag("today_habits_total_badge"),
+                        textModifier = Modifier.testTag("today_habits_count"),
+                    )
+                }
+            } else null,
         )
         if (state.loading) {
             CircularProgressIndicator(Modifier.testTag("today_habits_loading"))

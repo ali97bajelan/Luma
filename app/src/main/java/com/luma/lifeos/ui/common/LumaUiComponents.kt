@@ -72,6 +72,27 @@ import com.luma.lifeos.R
 import com.luma.lifeos.ui.theme.onPrimaryFixed
 import com.luma.lifeos.ui.theme.primaryFixed
 
+@Composable
+internal fun LumaCountBadge(
+    text: String,
+    modifier: Modifier = Modifier,
+    textModifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.tertiary,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.32f)),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = textModifier.padding(horizontal = LumaUi.ContentGap, vertical = LumaUi.RelatedGap),
+        )
+    }
+}
+
 internal enum class LumaSurfaceTone { Neutral, Reflective }
 
 @Composable
@@ -590,6 +611,7 @@ internal fun LumaSectionHeader(
     actionModifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.headlineSmall,
     actionStackBreakpoint: Dp = 280.dp,
+    actionTrailing: (@Composable () -> Unit)? = null,
 ) {
     require((actionLabel == null) == (onAction == null)) {
         "Section header action label and callback must be provided together."
@@ -616,7 +638,7 @@ internal fun LumaSectionHeader(
                 horizontalAlignment = Alignment.Start,
             ) {
                 Text(title, modifier = titleModifier, style = headingStyle)
-                SectionActionButton(actionLabel, onAction, actionModifier)
+                SectionActionButton(actionLabel, onAction, actionModifier, actionTrailing)
             }
         } else {
             Row(
@@ -629,7 +651,7 @@ internal fun LumaSectionHeader(
                     modifier = Modifier.weight(1f).then(titleModifier),
                     style = headingStyle,
                 )
-                SectionActionButton(actionLabel, onAction, actionModifier)
+                SectionActionButton(actionLabel, onAction, actionModifier, actionTrailing)
             }
         }
     }
@@ -640,12 +662,16 @@ private fun SectionActionButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier,
+    trailing: (@Composable () -> Unit)?,
 ) {
-    LumaTextButton(
-        onClick = onClick,
-        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        LumaTextButton(
+            onClick = onClick,
+            modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
+        trailing?.invoke()
     }
 }
 
