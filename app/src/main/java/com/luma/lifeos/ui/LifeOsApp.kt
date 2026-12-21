@@ -1450,6 +1450,7 @@ fun LifeOsApp(
                             onEventClick = { navController.navigate("event_detail/$it") },
                             summaries = summaries,
                             showProtectedSummary = protectedSummaryReadable,
+                            showStreak = protectedSummaryReadable && protectedHabitsReadable && protectedTasksReadable && FocusPrivateSurface.TODAY in visibleFocusSurfaces,
                             showProtectedFocus = FocusPrivateSurface.TODAY in visibleFocusSurfaces,
                             canReadTaskOrigin = protectedTasksReadable,
                             integrationAvailability = integrationAvailability,

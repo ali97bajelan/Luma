@@ -2012,4 +2012,10 @@
     <string name="app_tour_try_mood">ثبت حال‌وهوا</string>
     <string name="app_tour_progress_announcement">%1$s؛ %2$s</string>
     <string name="settings_app_tour_description">راهنمای کوتاه امروز، ثبت و خط زمانی را دوباره ببینید.</string>
+    <plurals name="today_streak_days">
+        <item quantity="one">%d روز پیاپی</item>
+        <item quantity="other">%d روز پیاپی</item>
+    </plurals>
+    <string name="today_streak_active">فعال</string>
+    <string name="today_streak_inactive">بدون فعالیت</string>
 </resources>

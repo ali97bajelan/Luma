@@ -15,8 +15,12 @@ import com.luma.lifeos.domain.time.TimeRange
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class RoomLifeEventRepository(private val database: LumaDatabase) : LifeEventRepository {
+class RoomLifeEventRepository(private val database: LumaDatabase) : LifeEventRepository, com.luma.lifeos.domain.repository.ActivityStreakSource {
     private val dao = database.lifeEvents()
+
+    override fun observeActivityInstants(): Flow<List<java.time.Instant>> =
+        dao.observeActivityInstants().map { timestamps -> timestamps.map(java.time.Instant::ofEpochMilli) }
+
 
     override fun observe(range: TimeRange): Flow<List<LifeEvent>> =
         dao.observe(range.start.storageBoundary(), range.endExclusive.storageBoundary())

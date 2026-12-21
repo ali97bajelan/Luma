@@ -19,6 +19,19 @@ private const val TIMELINE_VISIBLE = """(type != 'APP_USAGE' OR (:showAppUsage A
 /** Low-level operations: application writes go through the transactional repositories. */
 @Dao
 interface LifeEventDao {
+    @Query("""SELECT created_at FROM life_event WHERE source = 'MANUAL' AND type IN ('MOOD', 'MEMORY')
+        UNION ALL SELECT created_at FROM todo_task
+        UNION ALL SELECT completed_at FROM todo_task WHERE completed_at IS NOT NULL
+        UNION ALL SELECT created_at FROM habit
+        UNION ALL SELECT l.recorded_at FROM habit_log l
+        WHERE (SELECT COUNT(*) FROM habit_log prior
+            WHERE prior.habit_id = l.habit_id AND prior.habit_date = l.habit_date
+            AND (prior.recorded_at < l.recorded_at OR (prior.recorded_at = l.recorded_at AND prior.id <= l.id))) =
+            (SELECT target FROM habit_schedule s WHERE s.habit_id = l.habit_id
+             AND s.effective_from <= l.habit_date ORDER BY s.effective_from DESC LIMIT 1)
+        UNION ALL SELECT started_at_seconds * 1000 FROM focus_session""")
+    fun observeActivityInstants(): Flow<List<Long>>
+
     @Transaction
     @Query("""SELECT id, occurred_at FROM life_event
         WHERE type != 'APP_USAGE' AND (

@@ -107,6 +107,7 @@ fun TodayScreen(
     onSearch: (() -> Unit)? = null,
     focusInProgressMillisFlow: kotlinx.coroutines.flow.StateFlow<Long>? = null,
     tourAnchorModifier: TourAnchorModifier = { Modifier },
+    streakDays: Set<LocalDate>? = null,
 ) {
     var choosingDateFor by rememberSaveable(date) { mutableStateOf<EventType?>(null) }
     var choosingCaptureDate by rememberSaveable(date) { mutableStateOf<String?>(null) }
@@ -144,6 +145,9 @@ fun TodayScreen(
                     onDateCapture = { requestCapture(it, date) },
                     tourAnchorModifier = tourAnchorModifier,
                 )
+            }
+            if (date == deviceDate && streakDays != null) {
+                item(key = "streak") { TodayStreak(streakDays, deviceDate) }
             }
             if (date == deviceDate) {
                 if (todayTasks != null || habitsState != null || focusAction != null || focusReport != null) {

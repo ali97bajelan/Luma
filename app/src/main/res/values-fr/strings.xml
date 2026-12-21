@@ -2035,4 +2035,10 @@
     <string name="app_tour_try_mood">Faire un point sur l’humeur</string>
     <string name="app_tour_progress_announcement">%1$s. %2$s</string>
     <string name="settings_app_tour_description">Revoyez la courte visite d’Aujourd’hui, de la capture et de Chronologie.</string>
+    <plurals name="today_streak_days">
+        <item quantity="one">%d jour de série</item>
+        <item quantity="other">%d jours de série</item>
+    </plurals>
+    <string name="today_streak_active">Actif</string>
+    <string name="today_streak_inactive">Aucune activité</string>
 </resources>

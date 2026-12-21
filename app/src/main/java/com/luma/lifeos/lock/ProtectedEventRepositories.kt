@@ -214,7 +214,25 @@ class ProtectedLifeEventRepository(
     private val timeline: TimelineRepository,
     private val gateway: ProtectedContentGateway,
     private val visibilityQueries: EventVisibilityQueries? = null,
-) : LifeEventRepository by delegate {
+) : LifeEventRepository by delegate, com.luma.lifeos.domain.repository.ActivityStreakSource {
+    @kotlinx.coroutines.ExperimentalCoroutinesApi
+    override fun observeActivityInstants(): Flow<List<java.time.Instant>> = gateway.snapshot
+        .distinctUntilChangedBy { state ->
+            listOf(state.loadStatus, state.policy, state.sessionGeneration, state.grant)
+        }
+        .flatMapLatest { before ->
+            val request = LockRequest(LockOperation.READ, LockSection.entries.toSet(), LockContentClassification.CLASSIFIED)
+            val source = delegate as? com.luma.lifeos.domain.repository.ActivityStreakSource
+            if (before.loadStatus != LockLoadStatus.READY || before.decide(request) != AccessDecision.Allow || source == null) {
+                return@flatMapLatest flowOf(emptyList())
+            }
+            source.observeActivityInstants().map { instants ->
+                val after = gateway.snapshot.value
+                if (gateway.sameAuthorizationEpoch(before, after) && after.decide(request) == AccessDecision.Allow) instants
+                else emptyList()
+            }
+        }
+
     @kotlinx.coroutines.ExperimentalCoroutinesApi
     override fun observeRecords(range: TimeRange): Flow<List<LifeEventRecord>> = gateway.snapshot
         .distinctUntilChangedBy { state ->

@@ -2011,4 +2011,10 @@
     <string name="app_tour_try_mood">Try a mood check-in</string>
     <string name="app_tour_progress_announcement">%1$s. %2$s</string>
     <string name="settings_app_tour_description">Replay the short tour of Today, capture and Timeline.</string>
+    <plurals name="today_streak_days">
+        <item quantity="one">%d-day streak</item>
+        <item quantity="other">%d-day streak</item>
+    </plurals>
+    <string name="today_streak_active">Active</string>
+    <string name="today_streak_inactive">No activity</string>
 </resources>

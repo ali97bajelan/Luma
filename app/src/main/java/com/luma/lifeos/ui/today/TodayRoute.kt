@@ -97,7 +97,17 @@ fun TodayRoute(
     focusInProgressMillisFlow: kotlinx.coroutines.flow.StateFlow<Long>? = null,
     authorizationEpoch: Pair<Long, Long> = 0L to 0L,
     tourAnchorModifier: TourAnchorModifier = { Modifier },
+    showStreak: Boolean = true,
 ) {
+    val streakSource = repository as? com.luma.lifeos.domain.repository.ActivityStreakSource
+    val streakFlow = remember(streakSource) { streakSource?.observeActivityInstants() }
+    val streakInstants = if (streakFlow != null && showStreak) {
+        val values by streakFlow.collectAsStateWithLifecycle(initialValue = null)
+        values
+    } else null
+    val streakDays = remember(streakInstants, zone) {
+        streakInstants?.map { it.atZone(zone).toLocalDate() }?.toSet()
+    }
     var retry by remember { mutableIntStateOf(0) }
     var summaryRetry by remember { mutableIntStateOf(0) }
     var todoRetry by remember { mutableIntStateOf(0) }
@@ -182,7 +192,7 @@ fun TodayRoute(
                 focusInProgressState = focusInProgressState.takeIf { showProtectedFocus },
                 onFocusReportRetry = { focusRetry++ }, onFocusHistory = onFocusHistory,
                 onRequestProtectedFocusUnlock = onRequestProtectedFocusUnlock, onSearch = onSearch,
-                tourAnchorModifier = tourAnchorModifier)
+                tourAnchorModifier = tourAnchorModifier, streakDays = streakDays)
         } else {
             val habitFactory = remember(habits) {
                 viewModelFactory { initializer { HabitsViewModel(habits, createSavedStateHandle()) } }
@@ -248,7 +258,7 @@ fun TodayRoute(
                 focusInProgressState = focusInProgressState.takeIf { showProtectedFocus },
                 onFocusReportRetry = { focusRetry++ }, onFocusHistory = onFocusHistory,
                 onRequestProtectedFocusUnlock = onRequestProtectedFocusUnlock, onSearch = onSearch,
-                tourAnchorModifier = tourAnchorModifier)
+                tourAnchorModifier = tourAnchorModifier, streakDays = streakDays)
         }
         TodoFamilyActionDialogs(
             state = todayTaskActions.familyAction,
