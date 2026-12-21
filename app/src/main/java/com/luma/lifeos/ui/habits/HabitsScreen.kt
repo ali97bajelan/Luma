@@ -239,7 +239,8 @@ internal fun HabitRow(
     val logUnit = habitUnitLabel(day.habit, 1)
     val logDate = com.luma.lifeos.language.localizedDate(day.date, FormatStyle.MEDIUM)
     val logLabel = stringResource(R.string.habit_log_accessibility_on_date, day.habit.name, logUnit, logDate)
-    val showStatus = true
+    val status = stateLabel(day)
+    val showStatus = !compact || (status != R.string.habit_state_no_records && status != R.string.habit_state_partial)
     val rowContent: @Composable ColumnScope.() -> Unit = {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val minimumInlineWidth = if (compact) 240.dp else 336.dp
@@ -248,14 +249,14 @@ internal fun HabitRow(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(LumaUi.ContentGap)) {
                     HabitOpenTarget(day, pendingSchedule, onOpen, showStatus, deviceZone, Modifier.weight(2f))
-                    HabitLogTarget(row, onLog, logLabel, deviceZone, Modifier.weight(1f))
+                    HabitLogTarget(row, onLog, logLabel, deviceZone, showDate = !compact, modifier = Modifier.weight(1f))
                 }
             } else {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LumaUi.RelatedGap)) {
                     HabitOpenTarget(day, pendingSchedule, onOpen, showStatus, deviceZone, Modifier.fillMaxWidth())
                     if (showLog) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            HabitLogTarget(row, onLog, logLabel, deviceZone)
+                            HabitLogTarget(row, onLog, logLabel, deviceZone, showDate = !compact)
                         }
                     }
                 }
@@ -337,11 +338,12 @@ private fun HabitLogTarget(
     onLog: () -> Unit,
     logLabel: String,
     deviceZone: ZoneId,
+    showDate: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(LumaUi.RelatedGap)) {
-        HabitAffectedDateLabel(row.day.date, row.day.zone, deviceZone)
+        if (showDate) HabitAffectedDateLabel(row.day.date, row.day.zone, deviceZone)
         LumaButton(onClick = onLog, enabled = row.canLog, modifier = Modifier.heightIn(min = 48.dp)
             .testTag("habit_log_${row.day.habit.id}").semantics { contentDescription = logLabel }) {
             Text(stringResource(R.string.habit_log))
