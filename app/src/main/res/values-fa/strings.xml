@@ -2018,4 +2018,6 @@
     </plurals>
     <string name="today_streak_active">فعال</string>
     <string name="today_streak_inactive">بدون فعالیت</string>
+    <string name="today_streak_done_today">فعالیت امروز برای روزهای پیاپی ثبت شد.</string>
+    <string name="today_streak_not_done_today">فعالیت امروز هنوز ثبت نشده است. حال‌و‌هوا، خاطره، کار یا عادت اضافه کنید، کاری یا عادتی را کامل کنید یا تمرکز را شروع کنید.</string>
 </resources>

@@ -2041,4 +2041,6 @@
     </plurals>
     <string name="today_streak_active">Actif</string>
     <string name="today_streak_inactive">Aucune activité</string>
+    <string name="today_streak_done_today">Votre série du jour est complète.</string>
+    <string name="today_streak_not_done_today">Pas encore fait aujourd’hui. Ajoutez une humeur, un souvenir, une tâche ou une habitude, terminez une tâche ou une habitude, ou lancez Focus.</string>
 </resources>

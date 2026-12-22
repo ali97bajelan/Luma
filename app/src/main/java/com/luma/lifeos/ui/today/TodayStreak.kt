@@ -50,6 +50,12 @@ internal fun TodayStreak(days: Set<LocalDate>, today: LocalDate) {
     LumaCard(modifier = Modifier.fillMaxWidth().testTag("today_streak")) {
         Column(Modifier.fillMaxWidth().padding(LumaUi.SectionPadding), verticalArrangement = Arrangement.spacedBy(LumaUi.ContentGap)) {
             Text("🔥  $description", style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = stringResource(if (today in days) R.string.today_streak_done_today else R.string.today_streak_not_done_today),
+                modifier = Modifier.testTag("today_streak_status"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 repeat(7) { index ->
                     val date = firstDay.plusDays(index.toLong())

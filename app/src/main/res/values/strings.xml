@@ -2017,4 +2017,6 @@
     </plurals>
     <string name="today_streak_active">Active</string>
     <string name="today_streak_inactive">No activity</string>
+    <string name="today_streak_done_today">Today’s streak is complete.</string>
+    <string name="today_streak_not_done_today">Not done today. Add a mood, memory, task or habit, complete a task or habit, or start Focus.</string>
 </resources>
