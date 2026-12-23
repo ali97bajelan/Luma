@@ -109,6 +109,7 @@ fun TodayScreen(
     tourAnchorModifier: TourAnchorModifier = { Modifier },
     streakDays: Set<LocalDate>? = null,
 ) {
+    var showStreakActivities by rememberSaveable(deviceDate) { mutableStateOf(false) }
     var choosingDateFor by rememberSaveable(date) { mutableStateOf<EventType?>(null) }
     var choosingCaptureDate by rememberSaveable(date) { mutableStateOf<String?>(null) }
     fun requestCapture(type: EventType, captureDate: LocalDate) {
@@ -119,6 +120,18 @@ fun TodayScreen(
         }
     }
     val focusAction = onFocus
+
+    if (showStreakActivities && date == deviceDate && streakDays != null && deviceDate !in streakDays) {
+        TodayStreakActivitiesSheet(
+            isStarting = activityStreak(streakDays, deviceDate) == 0,
+            onDismiss = { showStreakActivities = false },
+            onMood = { showStreakActivities = false; onCapture(EventType.MOOD, null) },
+            onMemory = { showStreakActivities = false; onCapture(EventType.MEMORY, null) },
+            onTasks = if (todayTasks != null) ({ showStreakActivities = false; onAllTasks() }) else null,
+            onHabits = if (habitsState != null) ({ showStreakActivities = false; onHabits() }) else null,
+            onFocus = focusAction?.let { action -> { showStreakActivities = false; action() } },
+        )
+    }
 
     LumaReadingPane(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -147,7 +160,7 @@ fun TodayScreen(
                 )
             }
             if (date == deviceDate && streakDays != null) {
-                item(key = "streak") { TodayStreak(streakDays, deviceDate) }
+                item(key = "streak") { TodayStreak(streakDays, deviceDate, onContinue = { showStreakActivities = true }) }
             }
             if (date == deviceDate) {
                 if (todayTasks != null || habitsState != null || focusAction != null || focusReport != null) {

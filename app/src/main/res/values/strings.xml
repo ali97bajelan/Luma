@@ -2018,5 +2018,12 @@
     <string name="today_streak_active">Active</string>
     <string name="today_streak_inactive">No activity</string>
     <string name="today_streak_done_today">Today’s streak is complete.</string>
-    <string name="today_streak_not_done_today">Not done today. Add a mood, memory, task or habit, complete a task or habit, or start Focus.</string>
+    <string name="today_streak_not_done_today">No activity recorded today yet.</string>
+    <string name="today_streak_continue">Continue streak</string>
+    <string name="today_streak_sheet_intro">Choose an activity to continue your streak today.</string>
+    <string name="today_streak_tasks">Add or complete a task</string>
+    <string name="today_streak_habits">Add or complete a habit</string>
+    <string name="today_streak_focus">Start Focus</string>
+    <string name="today_streak_start">Start streak</string>
+    <string name="today_streak_sheet_intro_start">Choose an activity to start your streak today.</string>
 </resources>

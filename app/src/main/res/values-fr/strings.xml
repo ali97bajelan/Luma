@@ -2042,5 +2042,12 @@
     <string name="today_streak_active">Actif</string>
     <string name="today_streak_inactive">Aucune activité</string>
     <string name="today_streak_done_today">Votre série du jour est complète.</string>
-    <string name="today_streak_not_done_today">Pas encore fait aujourd’hui. Ajoutez une humeur, un souvenir, une tâche ou une habitude, terminez une tâche ou une habitude, ou lancez Focus.</string>
+    <string name="today_streak_not_done_today">Aucune activité enregistrée aujourd’hui.</string>
+    <string name="today_streak_continue">Continuer la série</string>
+    <string name="today_streak_sheet_intro">Choisissez une activité pour continuer votre série aujourd’hui.</string>
+    <string name="today_streak_tasks">Ajouter ou terminer une tâche</string>
+    <string name="today_streak_habits">Ajouter ou terminer une habitude</string>
+    <string name="today_streak_focus">Lancer Focus</string>
+    <string name="today_streak_start">Commencer une série</string>
+    <string name="today_streak_sheet_intro_start">Choisissez une activité pour commencer votre série aujourd’hui.</string>
 </resources>

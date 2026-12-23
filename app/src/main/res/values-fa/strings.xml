@@ -2019,5 +2019,12 @@
     <string name="today_streak_active">فعال</string>
     <string name="today_streak_inactive">بدون فعالیت</string>
     <string name="today_streak_done_today">فعالیت امروز برای روزهای پیاپی ثبت شد.</string>
-    <string name="today_streak_not_done_today">فعالیت امروز هنوز ثبت نشده است. حال‌و‌هوا، خاطره، کار یا عادت اضافه کنید، کاری یا عادتی را کامل کنید یا تمرکز را شروع کنید.</string>
+    <string name="today_streak_not_done_today">هنوز فعالیتی برای امروز ثبت نشده است.</string>
+    <string name="today_streak_continue">ادامهٔ روزهای پیاپی</string>
+    <string name="today_streak_sheet_intro">برای ادامهٔ روزهای پیاپی، یکی از این فعالیت‌ها را امروز انجام دهید.</string>
+    <string name="today_streak_tasks">افزودن یا انجام کار</string>
+    <string name="today_streak_habits">افزودن یا تکمیل عادت</string>
+    <string name="today_streak_focus">شروع تمرکز</string>
+    <string name="today_streak_start">شروع روزهای پیاپی</string>
+    <string name="today_streak_sheet_intro_start">برای شروع روزهای پیاپی، یکی از این فعالیت‌ها را امروز انجام دهید.</string>
 </resources>
