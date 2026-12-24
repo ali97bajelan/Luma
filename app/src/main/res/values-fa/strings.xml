@@ -2027,4 +2027,9 @@
     <string name="today_streak_focus">شروع تمرکز</string>
     <string name="today_streak_start">شروع روزهای پیاپی</string>
     <string name="today_streak_sheet_intro_start">برای شروع روزهای پیاپی، یکی از این فعالیت‌ها را امروز انجام دهید.</string>
+    <string name="today_streak_history_open">مشاهدهٔ تاریخچهٔ روزهای پیاپی</string>
+    <string name="today_streak_history_title">تاریخچهٔ روزهای پیاپی</string>
+    <string name="today_streak_history_empty">هنوز روز پیاپی ثبت نشده است. تاریخچهٔ فعالیت شما اینجا نمایش داده می‌شود.</string>
+    <string name="today_streak_history_current">جاری</string>
+    <string name="today_streak_history_dates">%1$s تا %2$s</string>
 </resources>

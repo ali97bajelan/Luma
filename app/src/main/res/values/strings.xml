@@ -2026,4 +2026,9 @@
     <string name="today_streak_focus">Start Focus</string>
     <string name="today_streak_start">Start streak</string>
     <string name="today_streak_sheet_intro_start">Choose an activity to start your streak today.</string>
+    <string name="today_streak_history_open">View streak history</string>
+    <string name="today_streak_history_title">Streak history</string>
+    <string name="today_streak_history_empty">No streaks yet. Your activity streaks will appear here.</string>
+    <string name="today_streak_history_current">Current</string>
+    <string name="today_streak_history_dates">%1$s – %2$s</string>
 </resources>

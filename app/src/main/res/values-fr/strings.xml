@@ -2050,4 +2050,9 @@
     <string name="today_streak_focus">Lancer Focus</string>
     <string name="today_streak_start">Commencer une série</string>
     <string name="today_streak_sheet_intro_start">Choisissez une activité pour commencer votre série aujourd’hui.</string>
+    <string name="today_streak_history_open">Voir l’historique des séries</string>
+    <string name="today_streak_history_title">Historique des séries</string>
+    <string name="today_streak_history_empty">Aucune série pour le moment. Vos séries d’activité apparaîtront ici.</string>
+    <string name="today_streak_history_current">En cours</string>
+    <string name="today_streak_history_dates">%1$s – %2$s</string>
 </resources>
